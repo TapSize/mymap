@@ -1,0 +1,10 @@
+node_modules/
+dist/
+library/
+__pycache__/
+*.pyc
+*.zip
+*.mbtiles
+*.gpkg
+.DS_Store
+Thumbs.db
