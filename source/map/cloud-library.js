@@ -2,8 +2,8 @@ import {readLibraryZIP} from './library-archive.js';
 import JSZip from 'jszip';
 import * as L from 'leaflet';
 import {databaseEntries,validateManifest} from './project-database.js';
-import {applyAppearance,decodeIcon} from './appearance.js';
-import {uiIcon,iconButton} from './ui-design.js';
+import {applyAppearance,decodeIcon,appearancePanel,featureEditor} from './appearance.js';
+import {uiIcon,iconButton,uploadCard} from './ui-design.js';
 import {normalizePlanner} from './route-math.js';
 
 const words={
@@ -21,13 +21,14 @@ const create=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==unde
 const iconFor=group=>({maps:'map',layers:'layers',markers:'markers',routes:'routes'}[group]);
 
 
-export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language,importShared,notice,baseOff}){
+export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language,translate,importShared,notice,baseOff}){
  const cloud=parent.BGCloud,profile=parent.BG_ACCOUNT_PROFILE;if(!cloud||!profile)throw Error('Account required');
  const editor=new URLSearchParams(location.search).get('scope')==='shared',editable=profile.role==='admin';
  if(editor&&!editable)throw Error('Shared library: administrator only');
  const scope=editor?'shared':profile.id,other=editor?profile.id:'shared',t=k=>words[k]?.[['ru','uk','en','fr'].indexOf(language())]||k;
  const host=document.getElementById('libraryWorkspace'),database=document.getElementById('databasePanel');
- const cards=new Map();let ready=false,timer,running=false,again=false,conflict=false,secondary=[],secondaryPayload=null,visible={},actionBusy=false;
+ const cards=new Map();let ready=false,timer,running=false,again=false,conflict=false,secondary=[],secondaryPayload=null,visible={},actionBusy=false,secondaryTimer,secondarySaving=false,secondaryDirty=false,secondaryConflict=false,secondaryRevision=0;let secondaryAssets=new Map();
+ const canEditSecondary=kind=>kind==='shared'&&editable;
  const original=[...host.children],builtInBasemaps=!editor?document.querySelector('.basemaps'):null;const groupNames={shared:['maps','layers','markers'],personal:['markers','layers','routes']};
  const zipInput=create('input');zipInput.type='file';zipInput.accept='.zip';zipInput.hidden=true;host.append(zipInput);let importingScope='shared';
 
@@ -52,13 +53,13 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
 
  function updateText(){
   for(const card of cards.values()){
-   card.title.textContent=t(card.kind);card.description.textContent=t(card.kind==='shared'?(card.active?'globalEdit':'sharedHelp'):'personalHelp');card.tag.textContent=t(card.active?'editing':'readOnly');
+   card.title.textContent=t(card.kind);card.description.textContent=t(card.kind==='shared'?(card.active?'globalEdit':'sharedHelp'):'personalHelp');card.tag.textContent=t(card.active||canEditSecondary(card.kind)?'editing':'readOnly');
    for(const key of ['upload','export','clear']){iconButton(card.buttons[key],key==='export'?'download':key==='clear'?'trash':'upload',t(key));card.buttons[key].title=t(key);card.buttons[key].ariaLabel=t(card.kind)+' · '+t(key);}
-   card.edit.hidden=card.active||card.kind==='shared'&&!editable;iconButton(card.edit,'edit',t('open'));
-   card.save.hidden=!card.active;iconButton(card.save,'save',t('save'));
+   card.edit.hidden=true;iconButton(card.edit,'edit',t('open'));
+   card.save.hidden=!card.active&&!canEditSecondary(card.kind);iconButton(card.save,'save',t('save'));
   }renderSecondary();permissions();
  }
- function permissions(){for(const card of cards.values()){const canWrite=card.kind!=='shared'||editable;card.buttons.upload.disabled=card.buttons.clear.disabled=!canWrite||!ready||actionBusy||running;card.buttons.export.disabled=!ready||actionBusy||running;card.save.disabled=!ready||conflict||running||actionBusy;card.edit.disabled=!ready||actionBusy||running;if(!canWrite){card.buttons.upload.title=card.buttons.clear.title=t('adminOnly');}}}
+ function permissions(){inactive.content.inert=secondarySaving||actionBusy;for(const button of inactive.content.querySelectorAll('.asset-transfer button'))button.disabled=secondarySaving||actionBusy||!ready||secondaryConflict;for(const card of cards.values()){const canWrite=card.kind!=='shared'||editable;card.buttons.upload.disabled=card.buttons.clear.disabled=!canWrite||!ready||actionBusy||running||secondarySaving;card.buttons.export.disabled=!ready||actionBusy||running||secondarySaving;card.save.disabled=!ready||conflict||running||actionBusy||secondarySaving||secondaryConflict;card.edit.disabled=!ready||actionBusy||running||secondarySaving;if(!canWrite){card.buttons.upload.title=card.buttons.clear.title=t('adminOnly');}}}
  const secondaryID=kind=>kind==='shared'?'shared':'personal';
  function sync(record){
   const show=visible[record.id]??record.defaultVisible;
@@ -73,18 +74,64 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
    symbol.append(uiIcon(iconFor(group)));toggle.type='checkbox';toggle.checked=rows.some(r=>visible[r.id]??r.defaultVisible);toggle.disabled=!rows.length;toggle.ariaLabel=t(inactive.kind)+' · '+t(group);summary.append(toggle,symbol,create('span',t(group)),create('b',String(rows.length+(group==='maps'?3:0)).padStart(2,'0')));details.append(summary);
    toggle.onclick=e=>e.stopPropagation();toggle.onchange=()=>{for(const r of rows){visible[r.id]=toggle.checked;sync(r);}visibilityChanged();};
    details.ontoggle=()=>BGStorage.setItem('bg24-map-open-'+inactive.kind+'-'+group,String(details.open));
-   const body=create('div',undefined,'secondary-category-body');if(group==='maps'&&builtInBasemaps)body.append(builtInBasemaps);if(!rows.length&&group!=='maps')body.append(create('div',t('empty'),'base-empty'));
-   for(const r of rows){const card=create('section',undefined,'layer readonly-layer'+((visible[r.id]??r.defaultVisible)?'':' off'));card.style.setProperty('--layer-color',r.color||'#609eea');const head=create('div',undefined,'layer-head'),check=create('input'),name=create('span',r.name,'layer-name'),fit=create('button');check.type='checkbox';check.checked=visible[r.id]??r.defaultVisible;check.ariaLabel=t(inactive.kind)+' · '+r.name;check.onchange=()=>{visible[r.id]=check.checked;sync(r);visibilityChanged();};fit.type='button';fit.append(uiIcon('locate'));fit.title=r.name;fit.ariaLabel=r.name+' · ⌖';fit.onclick=()=>{const bounds=r.layer.getBounds?.()||r.bounds;if(bounds?.isValid?.())map.fitBounds(bounds,{padding:[35,35],maxZoom:16});};head.append(check,name,fit);card.append(head,create('div',r.type||t(group),'layer-type'));body.append(card);}
+   const body=create('div',undefined,'secondary-category-body');if(group==='maps'&&builtInBasemaps)body.append(builtInBasemaps);if(canEditSecondary(inactive.kind))body.append(categoryUpload(group));if(!rows.length&&group!=='maps')body.append(create('div',t('empty'),'base-empty'));
+   for(const r of rows){const card=create('section',undefined,'layer readonly-layer'+((visible[r.id]??r.defaultVisible)?'':' off'));card.style.setProperty('--layer-color',r.color||'#609eea');const head=create('div',undefined,'layer-head'),check=create('input'),name=create('span',r.name,'layer-name'),fit=create('button');check.type='checkbox';check.checked=visible[r.id]??r.defaultVisible;check.ariaLabel=t(inactive.kind)+' · '+r.name;check.onchange=()=>{visible[r.id]=check.checked;sync(r);visibilityChanged();};fit.type='button';fit.append(uiIcon('locate'));fit.title=r.name;fit.ariaLabel=r.name+' · ⌖';fit.onclick=()=>{const bounds=r.layer.getBounds?.()||r.bounds;if(bounds?.isValid?.())map.fitBounds(bounds,{padding:[35,35],maxZoom:16});};head.append(check,name,fit);card.append(head,create('div',r.type||t(group),'layer-type'));if(canEditSecondary(inactive.kind))enhanceRow(card,r);body.append(card);}
    details.append(body);inactive.content.append(details);
   }
  }
+ function categoryUpload(group){
+  const input=create('input');input.type='file';input.multiple=true;input.hidden=true;input.accept='.ms,.kml,.kmz,.geojson,.json,.mbtiles,.gpkg';
+  const button=create('button');iconButton(button,'upload',translate(group==='maps'?'addBasemap':group==='markers'?'addMarkers':'addFiles'));button.disabled=actionBusy||secondarySaving;
+  const card=uploadCard({button,formats:group==='maps'?'MBTiles · GPKG · MS · KML · KMZ':'MS · KML · KMZ · GeoJSON · MBTiles · GPKG',tr:translate,onClick:()=>input.click(),onFiles:files=>addFiles(files,group)});
+  input.onchange=()=>{const files=[...input.files];input.value='';addFiles(files,group);};card.append(input);return card;
+ }
+ function applySecondary(record){
+  if(record.layer.setOpacity)record.layer.setOpacity(record.opacity);applyAppearance(record,secondaryAssets);
+  if(!record.layer.setAppearance&&record.layer.setStyle)record.layer.setStyle({color:record.color,opacity:record.opacity});
+ }
+ function attachFeatureEditor(record){if(!canEditSecondary(inactive.kind)||!record.layer.source)return;record.layer.source._bgFeatureEditor=(content,feature,key)=>{const panel=featureEditor(record,key,feature,{tr:translate,onChange:()=>{applySecondary(record);queueSecondary();}});content.querySelector('strong')?.after(panel);};}
+ function enhanceRow(card,r){
+  const original=card.querySelector('.layer-name'),name=create('input',undefined,'layer-name');name.value=r.name;name.maxLength=150;name.ariaLabel=translate('name');name.onchange=()=>{r.name=name.value.trim()||r.name;queueSecondary();};original.replaceWith(name);
+  const tools=create('div',undefined,'layer-tools'),color=create('input'),opacity=create('input'),output=create('span',Math.round(r.opacity*100)+'%','opacity-value'),remove=create('button');
+  color.type='color';color.value=r.color;color.ariaLabel=translate('color');color.oninput=()=>{r.color=color.value;r.colorEdited=true;card.style.setProperty('--layer-color',r.color);applySecondary(r);queueSecondary();};
+  opacity.type='range';opacity.className='opacity';opacity.min=0;opacity.max=100;opacity.value=r.opacity*100;opacity.ariaLabel=translate('opacity')+' · '+r.name;opacity.oninput=()=>{r.opacity=Number(opacity.value)/100;output.textContent=opacity.value+'%';applySecondary(r);queueSecondary();};
+  remove.type='button';remove.append(uiIcon('trash'));remove.ariaLabel=translate('remove')+' · '+r.name;remove.title=translate('remove');remove.disabled=secondarySaving;remove.onclick=()=>{if(map.hasLayer(r.layer))map.removeLayer(r.layer);secondary=secondary.filter(other=>other!==r);queueSecondary();renderSecondary();};
+  tools.append(color,opacity,output,remove);card.append(tools,appearancePanel(r,{tr:translate,assets:secondaryAssets,onChange:()=>{applySecondary(r);queueSecondary();}}));
+ }
+ function queueSecondary(){if(!ready||!canEditSecondary(inactive.kind)||secondaryConflict)return;secondaryDirty=true;secondaryRevision++;clearTimeout(secondaryTimer);secondaryTimer=setTimeout(flushSecondary,1800);}
+ async function flushSecondary(){
+  if(!secondaryDirty)return true;if(secondarySaving||secondaryConflict||!ready)return false;
+  secondarySaving=true;const savedRevision=secondaryRevision;let succeeded=false;clearTimeout(secondaryTimer);permissions();inactive.status.textContent='↑ '+t('save');
+  try{
+   const payload=secondaryPayload||{manifest:{format:'bg24-map-database',version:1,settings:{rows:{}},files:[],icons:[]},files:[],icons:[]},manifest=structuredClone(payload.manifest),entries=new Map();manifest.settings.rows={};manifest.files=[];manifest.settings.routes=[];manifest.settings.aircraftFleet=[];manifest.settings.myMarker=null;delete manifest.settings.secondaryVisibility;delete manifest.settings.sharedVisibility;
+   for(const file of payload.files){const owned=secondary.filter(r=>r.fileId===file.id);if(!owned.length)continue;if(/\.ms$/i.test(file.name)&&owned.every((r,i)=>r.sourceKey==='ms:'+i&&r.layer.originalData)){const escape=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;');const xml='<?xml version="1.0" encoding="UTF-8"?><mapSources>'+owned.map(r=>'<customMapSource><name>'+escape(r.name)+'</name><geojson><![CDATA['+JSON.stringify(r.layer.originalData).replace(/\]\]>/g,']]]]><![CDATA[>')+']]></geojson></customMapSource>').join('')+'</mapSources>';file.restorePath='snapshots/ms/'+file.id+'.ms';file.restoreFile=new File([xml],file.id+'.ms',{type:'application/xml'});}const entry={...file};delete entry.file;delete entry.restoreFile;entry.keys=owned.map(r=>r.sourceKey);manifest.files.push(entry);entries.set(entry.path,file.file);if(entry.restorePath&&file.restoreFile)entries.set(entry.restorePath,file.restoreFile);}
+   secondary.forEach((r,i)=>{manifest.settings.rows[r.sourceId]={name:r.name,role:r.role||'overlay',visible:r.defaultVisible,opacity:r.opacity,color:r.color,colorEdited:r.colorEdited,appearance:r.appearance,featureOverrides:r.featureOverrides,order:i};});
+   for(const icon of payload.icons)entries.set(icon.path,icon.file);
+   await cloud.saveLibrary(other,manifest,entries,(sent,total)=>inactive.status.textContent='↑ '+Math.round(sent/total*100)+'%');secondaryPayload={...payload,manifest,files:payload.files.filter(f=>manifest.files.some(e=>e.id===f.id))};succeeded=true;secondaryDirty=secondaryRevision!==savedRevision;inactive.status.textContent=t('saved')+' · '+new Date().toLocaleTimeString();return true;
+  }catch(error){secondaryConflict=error.message?.includes('CONFLICT');inactive.status.textContent=error.message;notice(error.message,'bad',18000);return false;}
+  finally{secondarySaving=false;permissions();if(secondaryDirty&&succeeded&&!secondaryConflict)secondaryTimer=setTimeout(flushSecondary,1800);}
+ }
+ async function addFiles(files,group){
+  if(!canEditSecondary(inactive.kind)||actionBusy||secondarySaving||secondaryConflict||!ready)return;
+  actionBusy=true;permissions();const failures=[];
+  try{
+   secondaryPayload||={manifest:{format:'bg24-map-database',version:1,settings:{rows:{}},files:[],icons:[]},files:[],icons:[]};
+   for(const file of [...files]){try{
+    if(file.size>(matchMedia('(max-width:650px)').matches?300:800)*1024*1024)throw Error('File exceeds browser size limit');
+    const id='shared_'+crypto.randomUUID().replace(/-/g,''),entry={id,name:file.name,path:(group==='maps'?'maps':group==='markers'?'markers':'layers')+'/'+file.name.split('.').at(-1).toLowerCase()+'/'+id+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),file},results=await importShared(entry);entry.keys=[];
+    for(const item of results.items){const key=id+'::'+item.key,record={...item,id:'shared:'+key,sourceId:key,fileId:id,sourceKey:item.key,role:group==='maps'?'basemap':'overlay',color:'#347ac4',colorEdited:false,opacity:1,defaultVisible:group!=='maps'};record.group=record.role==='basemap'?'maps':record.layer.originalData?.features?.every(f=>['Point','MultiPoint'].includes(f.geometry?.type))?'markers':'layers';attachFeatureEditor(record);applySecondary(record);secondary.push(record);entry.keys.push(item.key);sync(record);}
+    if(entry.keys.length)secondaryPayload.files.push(entry);else throw Error('No supported layers');
+   }catch(error){failures.push(file.name+': '+error.message);}}
+   if(secondaryPayload.files.length){secondaryDirty=true;secondaryRevision++;await flushSecondary();}renderSecondary();if(failures.length)notice(failures.join('\n'),'bad',18000);
+  }finally{actionBusy=false;permissions();}
+ }
  async function removeSecondary(){for(const r of secondary)if(map.hasLayer(r.layer))map.removeLayer(r.layer);secondary=[];secondaryPayload=null;}
  async function loadSecondary(){
-  await removeSecondary();const manifest=await cloud.loadLibrary(other);if(!manifest?.files){renderSecondary();return;}validateManifest(manifest);const payload=await cloud.libraryPayload(manifest);secondaryPayload=payload;const assets=new Map();
+  await removeSecondary();const manifest=await cloud.loadLibrary(other);if(!manifest?.files){renderSecondary();return;}validateManifest(manifest);const payload=await cloud.libraryPayload(manifest);secondaryPayload=payload;const assets=new Map();secondaryAssets=assets;
   for(const icon of payload.icons)assets.set(icon.id,{name:icon.name,dataURL:await decodeIcon(new File([icon.file],icon.name)),file:icon.file});
-  for(const file of payload.files){const results=await importShared(file);for(const item of results.items){const key=file.id+'::'+item.key,row=manifest.settings.rows?.[key]||{},record={...item,...row,id:secondaryID(inactive.kind)+':'+key,appearance:row.appearance,featureOverrides:row.featureOverrides};
+  for(const file of payload.files){const results=await importShared(file);for(const item of results.items){const key=file.id+'::'+item.key,row=manifest.settings.rows?.[key]||{},record={...item,...row,sourceId:key,fileId:file.id,sourceKey:item.key,id:secondaryID(inactive.kind)+':'+key,appearance:row.appearance,featureOverrides:row.featureOverrides};
    record.opacity=Number.isFinite(row.opacity)?Math.max(0,Math.min(1,row.opacity)):1;record.color=/^#[0-9a-f]{6}$/i.test(row.color)?row.color:'#347ac4';record.colorEdited=row.colorEdited===true;record.group=record.role==='basemap'?'maps':record.layer.originalData?.features?.every(f=>['Point','MultiPoint'].includes(f.geometry?.type))?'markers':'layers';record.defaultVisible=record.group==='maps'?false:row.visible!==false;
-   applyAppearance(record,assets);if(record.layer.setOpacity)record.layer.setOpacity(record.opacity??1);else record.layer.setStyle?.({opacity:record.opacity??1,color:record.color});secondary.push(record);
+   applyAppearance(record,assets);if(record.layer.setOpacity)record.layer.setOpacity(record.opacity??1);else record.layer.setStyle?.({opacity:record.opacity??1,color:record.color});attachFeatureEditor(record);secondary.push(record);
   }}
   if(editor){for(const route of normalizePlanner(manifest.settings).routes){const points=route.points.map(p=>[p.lat,p.lng]);if(!points.length)continue;const layer=L.featureGroup();L.polyline(points,{color:route.color||'#62a3e8',weight:3}).addTo(layer);for(const ll of points)L.circleMarker(ll,{radius:5,color:'#172a3c',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(layer);secondary.push({id:'personal-route:'+route.id,name:route.name,type:'ROUTE',group:'routes',color:route.color,layer,defaultVisible:route.visible!==false});}}
   for(const r of secondary)sync(r);renderSecondary();
@@ -106,11 +153,11 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   if(inactive.kind==='shared'){manifest=structuredClone(manifest);manifest.settings.routes=[];manifest.settings.aircraftFleet=[];manifest.settings.myMarker=null;}
   await cloud.saveLibrary(other,manifest,entries,(sent,total)=>inactive.status.textContent='↑ '+Math.round(sent/total*100)+'%');await loadSecondary();inactive.status.textContent=t('saved');
  }
- async function operation(fn,card){if(actionBusy||running||!ready)return;actionBusy=true;permissions();card.status.textContent=t('loading');try{await fn();}catch(e){card.status.textContent=e.message;notice(e.message,'bad',15000);}finally{actionBusy=false;permissions();}}
+ async function operation(fn,card){if(actionBusy||running||secondarySaving||!ready)return;clearTimeout(secondaryTimer);secondaryDirty=false;actionBusy=true;permissions();card.status.textContent=t('loading');try{await fn();}catch(e){card.status.textContent=e.message;notice(e.message,'bad',15000);}finally{actionBusy=false;permissions();}}
  function download(blob,name){const url=URL.createObjectURL(blob),a=create('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
- async function exportSecondary(){const manifest=secondaryPayload?.manifest||{format:'bg24-map-database',version:1,settings:{rows:{},routes:[]},files:[],icons:[]};const zip=new JSZip();zip.file('project.json',JSON.stringify(manifest,null,2));for(const item of secondaryPayload?.files||[]){zip.file(item.path,await item.file.arrayBuffer());if(item.restorePath&&item.restoreFile)zip.file(item.restorePath,await item.restoreFile.arrayBuffer());}for(const item of secondaryPayload?.icons||[])zip.file(item.path,await item.file.arrayBuffer());download(await zip.generateAsync({type:'blob',compression:'STORE'}),'BG24-'+inactive.kind+'-library.zip');inactive.status.textContent=t('export');}
+ async function exportSecondary(){if(secondaryDirty&&!await flushSecondary())return;const manifest=secondaryPayload?.manifest||{format:'bg24-map-database',version:1,settings:{rows:{},routes:[]},files:[],icons:[]};const zip=new JSZip();zip.file('project.json',JSON.stringify(manifest,null,2));for(const item of secondaryPayload?.files||[]){zip.file(item.path,await item.file.arrayBuffer());if(item.restorePath&&item.restoreFile)zip.file(item.restorePath,await item.restoreFile.arrayBuffer());}for(const item of secondaryPayload?.icons||[])zip.file(item.path,await item.file.arrayBuffer());download(await zip.generateAsync({type:'blob',compression:'STORE'}),'BG24-'+inactive.kind+'-library.zip');inactive.status.textContent=t('export');}
  for(const card of cards.values()){
-  card.edit.onclick=async()=>{if(!await flush())return;const url=new URL(location.href);if(editor)url.searchParams.delete('scope');else url.searchParams.set('scope','shared');location.href=url.href;};card.save.onclick=flush;
+  card.edit.onclick=async()=>{if(!await flush())return;const url=new URL(location.href);if(editor)url.searchParams.delete('scope');else url.searchParams.set('scope','shared');location.href=url.href;};card.save.onclick=()=>card.active?flush():flushSecondary();
   card.buttons.upload.onclick=()=>{if(card.kind==='shared'&&!editable)return;if(card.active)database.querySelector('.database-actions button:last-child')?.click();else{importingScope=other;zipInput.click();}};
   card.buttons.export.onclick=()=>card.active?database.querySelector('.database-actions button:first-child')?.click():operation(exportSecondary,card);
   card.buttons.clear.onclick=async()=>{if(card.kind==='shared'&&!editable)return;if(!confirm(t(card.kind)+'\n'+t('clearConfirm')))return;

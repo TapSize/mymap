@@ -1,5 +1,5 @@
 from pathlib import Path
-import re,json
+import re,json,hashlib
 r=Path(__file__).resolve().parents[1]
 for name in ['weight-balance.html','circuit-flying.html']:
     p=r/'modules'/name
@@ -42,5 +42,8 @@ s=s.replace("'use strict';const balanceDocument=","window.BG_START_SUITE=()=>{\n
 s=s.replace('</script></body>','};</script><script src="./account.js"></script></body>',1)
 s=s.replace('<body data-theme="light">','<body data-theme="dark" class="account-locked">',1)
 s=s.replace('</head>','<link rel="stylesheet" href="./account.css"><script src="./supabase-config.js"></script><script src="./account-storage.js"></script></head>',1)
+version=hashlib.sha256((r/'account.js').read_bytes()+(r/'account.css').read_bytes()+(r/'modules/map-manager.html').read_bytes()).hexdigest()[:12]
+for asset in ['account.js','account.css','account-storage.js','supabase-config.js','modules/map-manager.html']:
+    s=s.replace('./'+asset, './'+asset+'?v='+version)
 (r/'index.html').write_text(s,encoding='utf-8')
 print('Integrated three-section shell')

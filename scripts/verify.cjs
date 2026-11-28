@@ -17,3 +17,5 @@ assert(read('source/map/source-fetch.js').includes("new URL('../StandartIcons/ma
 assert(!shell.includes('srcdoc=balanceDocument'));assert(!shell.includes('srcdoc=circuitDocument'));
 assert(read('.github/workflows/pages.yml').includes('actions/deploy-pages@v4'));
 console.log('PASS: three sections, local relative assets, all HTML scripts compile, shared controls, static icon manifest, GitHub Pages workflow');
+
+assert(/account\.js\?v=[a-f0-9]{12}/.test(shell));assert(/map-manager\.html\?v=[a-f0-9]{12}/.test(shell));
