@@ -5,6 +5,7 @@ const esbuild=require(path.join(modules,'esbuild'));
 (async()=>{
  const options={bundle:true,nodePaths:[modules],write:false,target:['es2020'],legalComments:'inline',minify:true,format:'iife',platform:'browser'};
  const worker=await esbuild.build({...options,entryPoints:[path.join(src,'db-worker.js')]}),app=await esbuild.build({...options,entryPoints:[path.join(src,'app.js')]});
+ const account=await esbuild.build({...options,entryPoints:[path.join(r,'source/accounts.js')]});fs.writeFileSync(path.join(r,'account.js'),account.outputFiles[0].text);fs.copyFileSync(path.join(r,'source/accounts.css'),path.join(r,'account.css'));
  const workerCode=fs.readFileSync(path.join(modules,'sql.js/dist/sql-wasm-inline.js'),'utf8')+'\n'+worker.outputFiles[0].text;
  let css=fs.readFileSync(path.join(modules,'leaflet/dist/leaflet.css'),'utf8');css=css.replace(/url\(images\/([^\)]+)\)/g,(_,name)=>'url(data:image/png;base64,'+fs.readFileSync(path.join(modules,'leaflet/dist/images',name)).toString('base64')+')');
  let html=fs.readFileSync(path.join(src,'template.html'),'utf8').replace('__LEAFLET_CSS__',css).replace('__ROUTE_CSS__',()=>fs.readFileSync(path.join(src,'route-style.css'),'utf8')).replace('__LOGO__','data:image/png;base64,'+fs.readFileSync(path.join(src,'logo.png')).toString('base64')).replace('__WORKER__',Buffer.from(workerCode).toString('base64')).replace('__APP__',()=>app.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));

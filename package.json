@@ -1,6 +1,8 @@
 {
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",
+    "@noble/hashes": "^2.4.0",
+    "@supabase/supabase-js": "^2.119.2",
     "@tmcw/togeojson": "^7.1.4",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.3",
@@ -10,14 +12,18 @@
     "leaflet": "^1.9.4",
     "pbf": "^5.1.2",
     "proj4": "^2.23.0",
-    "sql.js": "^1.16.0"
+    "sql.js": "^1.16.0",
+    "tus-js-client": "^4.3.1"
   },
   "name": "border-guard-flight-system",
   "version": "1.0.0",
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
-    "test": "node scripts/verify.cjs",
+    "test": "node scripts/verify.cjs && node scripts/test-accounts.cjs && node scripts/test-permissions.cjs",
     "start": "python server.py"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

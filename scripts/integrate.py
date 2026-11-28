@@ -1,5 +1,5 @@
 from pathlib import Path
-import re
+import re,json
 r=Path(__file__).resolve().parents[1]
 for name in ['weight-balance.html','circuit-flying.html']:
     p=r/'modules'/name
@@ -22,5 +22,25 @@ s=s.replace("if(location.hash==='#circuit-flying')navigate('circuit');", "functi
 s=s.replace('</head>','''<style>
 :root{--header:136px}.topline{padding:16px 26px}.brand b{font-weight:750;letter-spacing:1px}.brand small{color:var(--accent)}header{background:linear-gradient(115deg,var(--surface) 65%,var(--soft));box-shadow:0 8px 30px #00152b0c}.emblem{filter:drop-shadow(0 2px 9px #00275018)}.nav button{min-height:44px;border:1px solid transparent;border-radius:11px;transition:background .18s,color .18s}.nav button[aria-current=page]{border-color:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 -2px var(--accent)}.nav button svg{color:var(--accent)}.pageintro{padding-top:8px;padding-bottom:10px}.pageintro h1{font-weight:650}.section-index{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--surface)}.link-panel{border-left:3px solid #23b69b}.content{width:100%}.map-active .content{max-width:none}.map-active .suite-foot{display:none}iframe.map-module{height:calc(100dvh - var(--header));min-height:300px;background:var(--bg)}.map-active{overflow:hidden}button,select{touch-action:manipulation;min-height:44px}iframe.module{color-scheme:normal}@media(min-width:701px) and (max-width:1050px){.brand b{font-size:17px}.topline{padding:14px 20px}.nav{padding-left:20px;padding-right:20px}.nav button{flex:1;justify-content:center;font-size:11px}}@media(max-width:700px){.nav{grid-template-columns:repeat(3,minmax(0,1fr));padding:0 8px 9px;gap:4px}.nav button{flex-direction:column;gap:5px;min-height:57px;font-size:9px;border-radius:9px;line-height:1.2}.nav svg{width:20px;height:20px}.topline{padding:10px}.brand b{font-size:10px;letter-spacing:.25px}.brand small{font-size:6.5px;letter-spacing:.7px}.utilities select,.utilities button{min-height:40px}.emblem{width:33px;height:33px}.pageintro{padding:0 14px 8px}.suite-foot{padding:12px 14px}.map-active .map-module{min-height:200px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style></head>''',1)
+def account_module(doc):
+    if 'id="bg-account-storage"' in doc:return doc
+    # Nested circuit documents run in their own windows and need the same account namespace.
+    for prefix in ['const panels=','const flightViewer=']:
+        if prefix in doc:
+            start=doc.index(prefix)+len(prefix)
+            value,length=json.JSONDecoder().raw_decode(doc[start:])
+            if isinstance(value,dict):value={key:account_module(html) for key,html in value.items()}
+            elif isinstance(value,str):value=account_module(value)
+            doc=doc[:start]+json.dumps(value,ensure_ascii=False).replace('<','\\u003c')+doc[start+length:]
+    doc=doc.replace('localStorage','BGStorage')
+    return doc.replace('<head>','<head><script id="bg-account-storage" src="../account-storage.js"></script>',1)
+for name in ['weight-balance.html','circuit-flying.html','map-manager.html']:
+    p=r/'modules'/name
+    if p.exists():p.write_text(account_module(p.read_text(encoding='utf-8')),encoding='utf-8')
+s=s.replace('localStorage','BGStorage')
+s=s.replace("'use strict';const balanceDocument=","window.BG_START_SUITE=()=>{\n'use strict';const balanceDocument=",1)
+s=s.replace('</script></body>','};</script><script src="./account.js"></script></body>',1)
+s=s.replace('<body data-theme="light">','<body data-theme="dark" class="account-locked">',1)
+s=s.replace('</head>','<link rel="stylesheet" href="./account.css"><script src="./supabase-config.js"></script><script src="./account-storage.js"></script></head>',1)
 (r/'index.html').write_text(s,encoding='utf-8')
 print('Integrated three-section shell')

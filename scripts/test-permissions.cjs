@@ -1,0 +1,36 @@
+const {PGlite}=require('@electric-sql/pglite'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+(async()=>{
+ const db=new PGlite();await db.exec(`
+ create role anon;create role authenticated;
+ create schema auth;create schema storage;
+ create table auth.users(id uuid primary key,raw_user_meta_data jsonb);
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ grant usage on schema auth,storage to authenticated,anon;
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);
+ create table storage.objects(id bigint generated always as identity,name text,bucket_id text);
+ alter table storage.objects enable row level security;
+ grant select,insert,update,delete on storage.objects to authenticated;
+ grant usage on sequence storage.objects_id_seq to authenticated;
+ create function storage.foldername(name text) returns text[] language sql immutable as $$select string_to_array(name,'/')$$;
+ `);
+ await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/001_schema.sql'),'utf8'));
+ const ids={admin:'00000000-0000-4000-8000-000000000001',mod:'00000000-0000-4000-8000-000000000002',a:'00000000-0000-4000-8000-000000000003',b:'00000000-0000-4000-8000-000000000004',pending:'00000000-0000-4000-8000-000000000005'};
+ for(const [name,id]of Object.entries(ids))await db.query('insert into auth.users values($1,$2)',[id,{username:'test_'+name,full_name:name}]);
+ await db.exec(`update public.profiles set status='active' where username<>'test_pending';update public.profiles set role='admin' where username='test_admin';update public.profiles set role='moderator' where username='test_mod';`);
+ const as=async who=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[ids[who]||'']);await db.exec('set role authenticated');};
+ const rejects=async(sql,params=[])=>{await assert.rejects(()=>db.query(sql,params));};
+ const action=(target,operation,explanation='',until_time=null)=>db.query('select public.admin_action($1,$2,$3,$4)',[ids[target],operation,explanation,until_time]);
+ await as('pending');assert.equal((await db.query('select * from public.profiles')).rows.length,1);assert.equal((await db.query('select * from public.map_libraries')).rows.length,0);await rejects("select public.admin_action($1,'approve','',null)",[ids.a]);await rejects("select public.save_workspace('{}',0)");
+ await as('a');await db.query('select public.save_workspace($1,0)',[{fuel:123}]);await db.query('select public.save_map_library($1,$2,0)',[ids.a,{name:'private A'}]);await rejects('select public.save_map_library($1,$2,0)',[ids.b,{}]);await rejects("select public.save_map_library('shared','{}',0)");await rejects("update public.profiles set role='admin' where id=$1",[ids.a]);await rejects("select public.admin_action($1,'make_moderator','',null)",[ids.a]);await db.query("insert into storage.objects(name,bucket_id) values($1,'flight-library')",[ids.a+'/file']);await rejects("insert into storage.objects(name,bucket_id) values('shared/file','flight-library')");
+ await as('b');assert.equal((await db.query('select * from public.workspaces')).rows.length,0);assert.equal((await db.query('select * from public.map_libraries')).rows.length,1);assert.equal((await db.query('select * from storage.objects')).rows.length,0);
+ await as('mod');assert.equal((await db.query('select * from public.profiles')).rows.length,4);await db.query("select public.save_map_library('shared','{}',0)");await rejects("select public.admin_action($1,'approve','',null)",[ids.pending]);await rejects("select public.admin_action($1,'ban','reason',null)",[ids.a]);await db.query("insert into storage.objects(name,bucket_id) values('shared/file','flight-library')");
+ await as('admin');assert.equal((await db.query('select * from public.profiles')).rows.length,5);await action('pending','approve');await action('a','freeze','test reason');await rejects('select public.admin_action($1,$2,$3,null)',[ids.admin,'ban','cannot self-ban']);
+ await as('a');assert.equal((await db.query('select * from public.workspaces')).rows.length,0);await rejects("select public.save_workspace('{}',1)");await rejects("insert into storage.objects(name,bucket_id) values($1,'flight-library')",[ids.a+'/new']);
+ await as('admin');await action('a','restore');await action('a','make_moderator');await action('a','remove_moderator');await action('b','ban','test ban');
+ await as('a');assert.equal((await db.query('select * from public.workspaces')).rows[0].data.fuel,123);await rejects("select public.save_workspace('{}',0)");
+ await as('b');await rejects("select public.save_workspace('{}',0)");
+ await db.exec('reset role');await db.query("update public.profiles set status='pending' where id=$1",[ids.pending]);await as('admin');await action('pending','reject','rejected');await rejects("select public.admin_action($1,'approve','',null)",[ids.pending]);
+ await as('pending');assert.equal((await db.query('select * from public.map_libraries')).rows.length,0);
+ await db.exec("reset role;set role anon;");await rejects('select * from public.profiles');await rejects("select public.admin_action($1,'approve','',null)",[ids.pending]);
+ await db.close();console.log('PASS: real PostgreSQL RLS — pending/anonymous denied, account isolation, immutable roles, moderator shared edits only, administrator transitions, frozen/banned token denial, revision conflicts, rejection access revoked');
+})().catch(e=>{console.error(e);process.exitCode=1;});

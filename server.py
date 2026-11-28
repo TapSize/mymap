@@ -63,13 +63,13 @@ class Handler(BaseHTTPRequestHandler):
         parsed=urlparse(self.path)
         if parsed.path in ('/','/index.html'):
             return self.reply(200,(ROOT/'index.html').read_bytes(),'text/html; charset=utf-8')
-        if parsed.path.startswith(('/modules/','/StandartIcons/')) or parsed.path=='/as350-border-guard.glb':
+        if parsed.path.startswith(('/modules/','/StandartIcons/')) or parsed.path in ('/as350-border-guard.glb','/account.js','/account.css','/account-storage.js','/supabase-config.js'):
             from urllib.parse import unquote
             raw=unquote(parsed.path).lstrip('/')
             target=(ROOT/raw).resolve()
             if not target.is_relative_to(ROOT) or not target.is_file():return self.reply(404,{'error':'Not found'})
-            if target!=ROOT/'as350-border-guard.glb' and not any(target.is_relative_to(ROOT/folder) for folder in ('modules','StandartIcons')):return self.reply(404,{'error':'Not found'})
-            if target.suffix.lower() not in ('.html','.json','.png','.jpg','.jpeg','.webp','.gif','.glb'):return self.reply(404,{'error':'Not found'})
+            if target.name not in ('as350-border-guard.glb','account.js','account.css','account-storage.js','supabase-config.js') and not any(target.is_relative_to(ROOT/folder) for folder in ('modules','StandartIcons')):return self.reply(404,{'error':'Not found'})
+            if target.suffix.lower() not in ('.html','.json','.js','.css','.png','.jpg','.jpeg','.webp','.gif','.glb'):return self.reply(404,{'error':'Not found'})
             return self.reply(200,target.read_bytes(),mimetypes.guess_type(target.name)[0] or 'application/octet-stream')
         if parsed.path=='/api/source/image':
             query=parse_qs(parsed.query)

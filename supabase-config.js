@@ -1,0 +1,6 @@
+// Public browser configuration. Use either publishableKey OR legacy anonKey.
+window.BG_SUPABASE = {
+  url: '', // https://YOUR-PROJECT.supabase.co
+  publishableKey: 'sb_publishable_pxIBLpBDBSyzDD7MVJjSZQ_9VK5E3yw', // sb_publishable_...
+  anonKey: '' // optional alternative; NEVER service_role / sb_secret_...
+};
