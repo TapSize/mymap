@@ -1,0 +1,3 @@
+export const pageRatio=orientation=>orientation==='portrait'?210/297:297/210;
+export function pageSelection(start,end,size,orientation){const ratio=pageRatio(orientation),dx=end.x-start.x,dy=end.y-start.y;let w=Math.min(Math.abs(dx),Math.abs(dy)*ratio),h=w/ratio;w=Math.min(w,dx<0?start.x:size.x-start.x);h=Math.min(h,dy<0?start.y:size.y-start.y);w=Math.min(w,h*ratio);h=w/ratio;return {x:dx<0?start.x-w:start.x,y:dy<0?start.y-h:start.y,w,h};}
+export function reorientSelection(crop,size,orientation){const ratio=pageRatio(orientation);let w=Math.min(Math.sqrt(crop.w*crop.h*ratio),size.x),h=w/ratio;if(h>size.y){h=size.y;w=h*ratio;}return {x:Math.max(0,Math.min(size.x-w,crop.x+crop.w/2-w/2)),y:Math.max(0,Math.min(size.y-h,crop.y+crop.h/2-h/2)),w,h};}
