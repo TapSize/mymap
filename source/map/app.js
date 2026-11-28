@@ -117,7 +117,7 @@ if(parent!==window){
 }
 
 (async()=>{$('app').inert=true;busy(tr('loading'));try{
- globalThis.BG_MAP_CLOUD=createCloudLibrary({map,getSnapshot:projectSnapshot,hydrate:hydrateProject,language:()=>settings.language,notice,baseOff:()=>{for(const layer of [standard,satellite,labels])if(map.hasLayer(layer))map.removeLayer(layer);},importShared:async entry=>{
+ globalThis.BG_MAP_CLOUD=createCloudLibrary({map,getSnapshot:projectSnapshot,hydrate:hydrateProject,clearActive:async()=>{for(const record of [...records])await removeRecord(record);routeController.clear();if(ownMarker)map.removeLayer(ownMarker);ownMarker=null;settings.myMarker=null;settings.rows={};renderLayers();save();},language:()=>settings.language,notice,baseOff:()=>{for(const layer of [standard,satellite,labels])if(map.hasLayer(layer))map.removeLayer(layer);},importShared:async entry=>{
   const file=new File([entry.restoreFile||entry.file],entry.name),color='#347ac4';let result;
   if(/\.(mbtiles|gpkg)$/i.test(file.name))result=await loadDatabase(file,'shared-'+entry.id,rpc,color,()=>{},message=>notice(message,'warn'));
   else if(/\.ms$/i.test(file.name))result=await loadMS(file,color);else result=await loadSimple(file,color);

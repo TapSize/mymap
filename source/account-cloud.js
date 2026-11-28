@@ -4,7 +4,8 @@ import {sha256} from '@noble/hashes/sha2.js';
 
 export const loginEmail=username=>username.toLowerCase()+'@accounts.bg24.invalid';
 export const isActive=p=>p&&(p.status==='active'||p.status==='frozen'&&p.frozen_until&&Date.parse(p.frozen_until)<=Date.now());
-export const canEditShared=p=>isActive(p)&&['admin','moderator'].includes(p.role);
+export const canEditShared=p=>isActive(p)&&p.role==='admin';
+export const canViewManagement=p=>isActive(p)&&['admin','moderator'].includes(p.role);
 export const canManage=p=>isActive(p)&&p.role==='admin';
 export function createCloud(config){
  const key=config.publishableKey||config.anonKey;

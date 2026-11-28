@@ -68,7 +68,7 @@ end $$;
 create function public.save_map_library(library_scope text,payload jsonb,expected_revision bigint) returns bigint language plpgsql security definer set search_path='' as $$
 declare current_revision bigint;
 begin
- if not public.account_active() or (library_scope<>auth.uid()::text and not(library_scope='shared' and public.account_role() in ('admin','moderator'))) then raise exception 'Forbidden';end if;
+ if not public.account_active() or (library_scope<>auth.uid()::text and not(library_scope='shared' and public.account_role()='admin')) then raise exception 'Forbidden';end if;
  if jsonb_typeof(payload)<>'object' or octet_length(payload::text)>16000000 then raise exception 'Invalid manifest';end if;
  perform pg_advisory_xact_lock(hashtextextended(library_scope,1));
  select revision into current_revision from public.map_libraries where scope=library_scope for update;
@@ -115,7 +115,7 @@ grant execute on function public.save_workspace(jsonb,bigint),public.save_map_li
 
 insert into storage.buckets(id,name,public,file_size_limit) values('flight-library','flight-library',false,null) on conflict(id) do nothing;
 create policy files_read on storage.objects for select to authenticated using(bucket_id='flight-library' and public.account_active() and ((storage.foldername(name))[1]='shared' or (storage.foldername(name))[1]=auth.uid()::text));
-create policy files_insert on storage.objects for insert to authenticated with check(bucket_id='flight-library' and public.account_active() and ((storage.foldername(name))[1]=auth.uid()::text or ((storage.foldername(name))[1]='shared' and public.account_role() in ('admin','moderator'))));
+create policy files_insert on storage.objects for insert to authenticated with check(bucket_id='flight-library' and public.account_active() and ((storage.foldername(name))[1]=auth.uid()::text or ((storage.foldername(name))[1]='shared' and public.account_role()='admin')));
 -- Content-addressed files are immutable. Only manifests are replaced atomically.
 -- No browser UPDATE/DELETE grants for storage: avoids breaking a concurrently published manifest.
 commit;
