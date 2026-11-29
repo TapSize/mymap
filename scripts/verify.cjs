@@ -19,3 +19,8 @@ assert(read('.github/workflows/pages.yml').includes('actions/deploy-pages@v4'));
 console.log('PASS: three sections, local relative assets, all HTML scripts compile, shared controls, static icon manifest, GitHub Pages workflow');
 
 assert(/account\.js\?v=[a-f0-9]{12}/.test(shell));assert(/map-manager\.html\?v=[a-f0-9]{12}/.test(shell));
+
+for(const page of ['index.html','modules/weight-balance.html','modules/circuit-flying.html','modules/map-manager.html']){
+ const html=read(page);assert.equal((html.match(/id="suite-design-css"/g)||[]).length,1,page);assert.equal((html.match(/id="suite-design-js"/g)||[]).length,1,page);
+}
+new vm.Script(read('suite-design.js'));console.log('PASS: shared themes and icon controls installed once in all four documents');

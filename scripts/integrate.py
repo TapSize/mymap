@@ -6,6 +6,14 @@ for name in ['weight-balance.html','circuit-flying.html']:
     doc=p.read_text(encoding='utf-8')
     marker='<style id="suite-touch">button,input,select,summary{scroll-margin-top:180px}button,summary{touch-action:manipulation}@media(pointer:coarse){button,select,input:not([type=checkbox]):not([type=range]){min-height:44px}input[type=checkbox]{min-width:19px;min-height:19px}}</style>'
     if 'id="suite-touch"' not in doc:p.write_text(doc.replace('</head>',marker+'</head>',1),encoding='utf-8')
+# Apply the same external design system to every module, including prebuilt flight pages.
+design_version=hashlib.sha256((r/'suite-design.css').read_bytes()+(r/'suite-design.js').read_bytes()).hexdigest()[:12]
+def design_assets(doc,prefix):
+    doc=re.sub(r'<link id="suite-design-css"[^>]*>|<script id="suite-design-js"[^>]*></script>','',doc)
+    return doc.replace('</head>','<link id="suite-design-css" rel="stylesheet" href="'+prefix+'suite-design.css?v='+design_version+'"><script id="suite-design-js" defer src="'+prefix+'suite-design.js?v='+design_version+'"></script></head>',1)
+for module in ['weight-balance.html','circuit-flying.html','map-manager.html']:
+    p=r/'modules'/module
+    p.write_text(design_assets(p.read_text(encoding='utf-8'),'../'),encoding='utf-8')
 s=(r/'shell-source.html').read_text(encoding='utf-8')
 s=s.replace('<title>BORDER GUARD 24 SQUADRON · Flight preparation</title>','<title>BORDER GUARD 24 SQUADRON · Flight preparation system</title>')
 s=s.replace('</nav></header>','''<button id="navMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg>MAP MANAGER</button></nav></header>''',1)
@@ -23,7 +31,6 @@ s=s.replace('</head>','''<style>
 :root{--header:136px}.topline{padding:16px 26px}.brand b{font-weight:750;letter-spacing:1px}.brand small{color:var(--accent)}header{background:linear-gradient(115deg,var(--surface) 65%,var(--soft));box-shadow:0 8px 30px #00152b0c}.emblem{filter:drop-shadow(0 2px 9px #00275018)}.nav button{min-height:44px;border:1px solid transparent;border-radius:11px;transition:background .18s,color .18s}.nav button[aria-current=page]{border-color:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 0 -2px var(--accent)}.nav button svg{color:var(--accent)}.pageintro{padding-top:8px;padding-bottom:10px}.pageintro h1{font-weight:650}.section-index{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:var(--surface)}.link-panel{border-left:3px solid #23b69b}.content{width:100%}.map-active .content{max-width:none}.map-active .suite-foot{display:none}iframe.map-module{height:calc(100dvh - var(--header));min-height:300px;background:var(--bg)}.map-active{overflow:hidden}button,select{touch-action:manipulation;min-height:44px}iframe.module{color-scheme:normal}@media(min-width:701px) and (max-width:1050px){.brand b{font-size:17px}.topline{padding:14px 20px}.nav{padding-left:20px;padding-right:20px}.nav button{flex:1;justify-content:center;font-size:11px}}@media(max-width:700px){.nav{grid-template-columns:repeat(3,minmax(0,1fr));padding:0 8px 9px;gap:4px}.nav button{flex-direction:column;gap:5px;min-height:57px;font-size:9px;border-radius:9px;line-height:1.2}.nav svg{width:20px;height:20px}.topline{padding:10px}.brand b{font-size:10px;letter-spacing:.25px}.brand small{font-size:6.5px;letter-spacing:.7px}.utilities select,.utilities button{min-height:40px}.emblem{width:33px;height:33px}.pageintro{padding:0 14px 8px}.suite-foot{padding:12px 14px}.map-active .map-module{min-height:200px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style></head>''',1)
 def account_module(doc):
-    if 'id="bg-account-storage"' in doc:return doc
     # Nested circuit documents run in their own windows and need the same account namespace.
     for prefix in ['const panels=','const flightViewer=']:
         if prefix in doc:
@@ -33,7 +40,8 @@ def account_module(doc):
             elif isinstance(value,str):value=account_module(value)
             doc=doc[:start]+json.dumps(value,ensure_ascii=False).replace('<','\\u003c')+doc[start+length:]
     doc=doc.replace('localStorage','BGStorage')
-    return doc.replace('<head>','<head><script id="bg-account-storage" src="../account-storage.js"></script>',1)
+    if 'id="bg-account-storage"' not in doc:doc=doc.replace('<head>','<head><script id="bg-account-storage" src="../account-storage.js"></script>',1)
+    return design_assets(doc,'../')
 for name in ['weight-balance.html','circuit-flying.html','map-manager.html']:
     p=r/'modules'/name
     if p.exists():p.write_text(account_module(p.read_text(encoding='utf-8')),encoding='utf-8')
@@ -50,7 +58,8 @@ nav=re.search(r'<nav class="nav".*?</nav>',header,re.S).group(0)
 identity='<div class="squadron-identity"><div class="squadron-seal">'+logo+'</div><div class="squadron-wordmark"><span>BORDER GUARD</span><div><strong>24</strong><b>SQUADRON<small data-copy="system">FLIGHT PREPARATION SYSTEM</small></b></div></div></div>'
 new_header='<header id="suiteHeader" class="command-deck"><div class="command-main">'+identity+nav+'<div class="utilities">'+utilities+'</div></div><div class="command-rule"><span></span><i></i><span></span></div></header>'
 s=re.sub(r'<header id="suiteHeader">.*?</header>',lambda _:new_header,s,count=1,flags=re.S)
-version=hashlib.sha256((r/'account.js').read_bytes()+(r/'account.css').read_bytes()+(r/'modules/map-manager.html').read_bytes()).hexdigest()[:12]
+s=design_assets(s,'./')
+version=hashlib.sha256((r/'account.js').read_bytes()+(r/'account.css').read_bytes()+(r/'modules/map-manager.html').read_bytes()+(r/'suite-design.css').read_bytes()+(r/'suite-design.js').read_bytes()).hexdigest()[:12]
 for asset in ['account.js','account.css','account-storage.js','supabase-config.js','modules/map-manager.html']:
     s=s.replace('./'+asset, './'+asset+'?v='+version)
 (r/'index.html').write_text(s,encoding='utf-8')
