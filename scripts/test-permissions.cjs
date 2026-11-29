@@ -32,5 +32,12 @@ const {PGlite}=require('@electric-sql/pglite'),fs=require('fs'),path=require('pa
  await db.exec('reset role');await db.query("update public.profiles set status='pending' where id=$1",[ids.pending]);await as('admin');await action('pending','reject','rejected');await rejects("select public.admin_action($1,'approve','',null)",[ids.pending]);
  await as('pending');assert.equal((await db.query('select * from public.map_libraries')).rows.length,0);
  await db.exec("reset role;set role anon;");await rejects('select * from public.profiles');await rejects("select public.admin_action($1,'approve','',null)",[ids.pending]);
+ await db.exec('reset role;alter table storage.objects add column metadata jsonb;');
+ await db.query("update public.map_libraries set manifest=$1 where scope=$2",[{format:'bg24-map-database',version:1,files:[{id:'old',path:'layers/old.geojson'}],icons:[],cloudFiles:{old:'old'},settings:{rows:{old:{}},routes:[{id:'kept'}]}},ids.a]);
+ await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/004_routes_only_usage.sql'),'utf8'));
+ await as('a');const migrated=(await db.query('select manifest from public.map_libraries where scope=$1',[ids.a])).rows[0].manifest;assert.deepEqual(migrated.files,[]);assert.equal(migrated.settings.routes[0].id,'kept');
+ await rejects('select public.save_map_library($1,$2,2)',[ids.a,{files:[{id:'blocked'}],icons:[],settings:{}}]);await rejects("insert into storage.objects(name,bucket_id) values($1,'flight-library')",[ids.a+'/blocked']);await rejects('select public.admin_storage_usage()');
+ await as('mod');await rejects('select public.admin_storage_usage()');
+ await as('admin');const usage=(await db.query('select public.admin_storage_usage() as usage')).rows[0].usage;assert.equal(usage.file_count,2);assert(Number(usage.database_bytes)>0);
  await db.close();console.log('PASS: real PostgreSQL RLS — pending/anonymous denied, account isolation, immutable roles, shared writes admin-only; moderator directory read only, administrator transitions, frozen/banned token denial, revision conflicts, rejection access revoked');
 })().catch(e=>{console.error(e);process.exitCode=1;});

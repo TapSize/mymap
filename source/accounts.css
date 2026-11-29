@@ -10,3 +10,31 @@ body.account-locked{overflow:auto!important}body.account-locked>.content,body.ac
 .profile-menu>summary>.role-badge{display:inline-flex;align-items:center;justify-content:center;min-height:30px;width:30px;height:30px;flex:none;padding:0;margin:0 3px 0 5px;border-radius:9px;font-size:15px;font-weight:800;letter-spacing:0;line-height:1;cursor:pointer}.profile-menu>summary>.role-badge:hover{box-shadow:0 0 0 3px #b4c8dd10;filter:brightness(1.12)}@media(max-width:650px){.profile-menu>summary>.role-badge{width:25px;height:28px;min-height:28px;font-size:13px;margin:0 0 0 2px;border-radius:7px}}
 
 .account-tools>button{display:grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;border-radius:11px;background:var(--soft);color:var(--muted)}.account-tools>button:hover{color:#e98787;border-color:#e9878766}.profile-avatar>.ui-icon{width:18px;height:18px}.account-tools>button .ui-icon{width:18px;height:18px}@media(max-width:650px){.account-tools>button{width:31px;height:38px;min-height:38px;border-radius:9px}.account-tools{gap:5px}}
+
+/* Squadron command bar / v4 */
+#suiteHeader{border:0;border-bottom:1px solid var(--line);background:var(--surface);box-shadow:0 5px 24px #00000012;isolation:isolate}
+#suiteHeader:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 60%)}
+#suiteHeader .topline{max-width:none;padding:17px 28px 13px;gap:14px}
+#suiteHeader .emblem{width:48px;height:54px;padding:3px;filter:drop-shadow(0 3px 9px #0002)}
+#suiteHeader .brand{padding-left:14px;border-left:1px solid var(--line);min-width:0}
+#suiteHeader .brand b{font-size:18px;letter-spacing:1.7px;font-weight:750;line-height:1.5}
+#suiteHeader .brand small{font-size:9px;letter-spacing:2.5px;color:var(--muted);margin-top:3px}
+#suiteHeader .utilities{gap:9px;align-items:center;flex-wrap:nowrap}
+#suiteHeader .utilities>select,#suiteHeader #suiteTheme{height:42px;min-height:42px;border-radius:12px;background:var(--bg);border:1px solid var(--line);width:auto;padding:0 13px}
+#suiteHeader .nav{max-width:none;padding:0 28px 12px;gap:8px;display:flex;border:0}
+#suiteHeader .nav button{position:relative;flex:none;border-radius:12px;min-height:43px;padding:10px 18px;background:transparent;color:var(--muted);font-size:11px;letter-spacing:.7px;font-weight:650;gap:10px;box-shadow:none;transition:.2s}
+#suiteHeader .nav button:hover{background:var(--soft);color:var(--ink)}
+#suiteHeader .nav button[aria-current=page]{color:var(--accent);background:var(--soft);border-color:color-mix(in srgb,var(--accent) 25%,transparent);box-shadow:none}
+#suiteHeader .nav button[aria-current=page]:before{content:"";width:5px;height:5px;border-radius:50%;background:#28bca5;box-shadow:0 0 9px #28bca560}
+#suiteHeader .nav button svg{width:19px;height:19px}
+#suiteHeader .account-tools{gap:9px;padding-left:12px;border-left:1px solid var(--line)}
+#suiteHeader .profile-menu>summary{border:0;border-radius:13px;background:var(--bg);padding:6px 9px 6px 6px;min-height:48px;gap:10px}
+#suiteHeader .profile-avatar{border-radius:10px;background:var(--soft);width:34px;height:34px;color:var(--accent)}
+#suiteHeader .profile-identity .account-name{font-size:12px;font-weight:650}#suiteHeader .profile-identity small{font-size:10px;color:var(--muted)}
+#suiteHeader .role-badge{border-radius:9px;width:30px;height:30px;min-height:30px;font-size:15px}
+#suiteHeader .account-tools>button{border-radius:12px;width:42px;min-height:42px;height:42px;background:transparent;border-color:var(--line)}
+#suiteHeader .sync-indicator{width:6px;height:6px;box-shadow:none}
+.admin-summary{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.admin-metric.storage{color:#31bba5}.admin-metric.storage small{grid-column:1/-1;font-size:11px;color:var(--muted)}
+.pageintro{margin:16px 22px;padding:18px 20px!important;border:1px solid var(--line);border-radius:17px;background:var(--surface)}.pageintro h1{font-size:23px!important}.pageintro p{font-size:12px}.section-index{font-size:10px}
+@media(max-width:1100px){#suiteHeader .brand b{font-size:14px;letter-spacing:.8px}#suiteHeader .brand small{font-size:8px;letter-spacing:1px}#suiteHeader .profile-identity{max-width:135px}#suiteHeader .topline{padding:12px 16px}#suiteHeader .nav{padding:0 16px 10px}}
+@media(max-width:700px){#suiteHeader .topline{flex-wrap:wrap;gap:9px;padding:10px 12px}#suiteHeader .emblem{width:32px;height:37px}#suiteHeader .brand{flex:1;padding-left:10px}#suiteHeader .brand b{font-size:12px;letter-spacing:.6px}#suiteHeader .brand small{font-size:7px}#suiteHeader .utilities{width:100%;justify-content:flex-end}#suiteHeader .account-tools{flex:1;justify-content:flex-end}#suiteHeader .profile-identity{display:flex;max-width:145px}#suiteHeader .profile-menu>summary{min-height:42px}#suiteHeader .nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 10px 10px;gap:5px}#suiteHeader .nav button{padding:8px 3px;min-height:51px;font-size:8px;letter-spacing:0;gap:5px;flex-direction:column}#suiteHeader .nav button[aria-current=page]:before{display:none}.pageintro{margin:10px;padding:14px!important}.pageintro h1{font-size:20px!important}}

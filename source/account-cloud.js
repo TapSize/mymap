@@ -28,6 +28,7 @@ export function createCloud(config){
   await new Promise((resolve,reject)=>{const upload=new Upload(blob,{endpoint:config.url.replace(/\/$/,'').replace('.supabase.co','.storage.supabase.co')+'/storage/v1/upload/resumable',chunkSize:6*1024*1024,retryDelays:[0,1000,3000,5000],headers:{authorization:'Bearer '+data.session.access_token,apikey:key},metadata:{bucketName:'flight-library',objectName:path,contentType:blob.type||'application/octet-stream',cacheControl:'3600'},removeFingerprintOnSuccess:true,storeFingerprintForResuming:false,onProgress,onError:async error=>{const result=await client.storage.from('flight-library').info(path);result.data?resolve():reject(error);},onSuccess:resolve});upload.start();});
  }
  async function saveLibrary(scope,manifest,entries,onProgress){
+  if(scope!=='shared'){manifest={...manifest,files:[],icons:[],cloudFiles:{},settings:{...manifest.settings,rows:{},myMarker:null}};entries=new Map();}
   const state=libraries.get(scope);if(!state||state.conflict)throw Error('CONFLICT: reload library before saving');
   const previous=state.paths||{};const paths={};
   // Manifest is committed after every file is uploaded. Interrupted uploads never replace a valid library.
@@ -40,9 +41,10 @@ export function createCloud(config){
   const read=async path=>{const object=manifest.cloudFiles?.[path];if(typeof object!=='string')throw Error('Missing cloud file: '+path);return download(object);};
   const files=[],icons=[];for(const item of manifest.files)files.push({...item,file:await read(item.path),restoreFile:item.restorePath?await read(item.restorePath):null});for(const item of manifest.icons)icons.push({...item,file:await read(item.path)});return {manifest,files,icons};
  }
+ async function storageUsage(){return checked(await client.rpc('admin_storage_usage'));}
  async function users(){return checked(await client.from('profiles').select('id,username,full_name,role,status,reason,frozen_until,created_at,approved_at').order('created_at',{ascending:false}));}
  async function action(id,operation,reason='',until=null){if(operation==='reject'){await checked(await client.functions.invoke('reject-registration',{body:{target_id:id,reason}}));}else await checked(await client.rpc('admin_action',{target_id:id,operation,explanation:reason,until_time:until}));}
- return {client,get profile(){return profile;},getProfile,loadWorkspace,saveWorkspace,loadLibrary,saveLibrary,libraryPayload,download,users,action,
+ return {client,get profile(){return profile;},getProfile,loadWorkspace,saveWorkspace,loadLibrary,saveLibrary,libraryPayload,download,users,action,storageUsage,
   async signIn(username,password){await checked(await client.auth.signInWithPassword({email:loginEmail(username),password}));return getProfile();},
   async signUp(name,username,password){await checked(await client.auth.signUp({email:loginEmail(username),password,options:{data:{full_name:name.trim(),username:username.toLowerCase()}}}));return getProfile();},
   async signOut(){profile=null;await checked(await client.auth.signOut());}
