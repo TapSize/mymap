@@ -1,0 +1,1 @@
+Upload these files to the existing repository, replacing the old files. No SQL changes. Keep supabase-config.js unchanged. The header is shared by Weight & Balance, Circuit Flying and Map Manager.

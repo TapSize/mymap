@@ -42,6 +42,14 @@ s=s.replace("'use strict';const balanceDocument=","window.BG_START_SUITE=()=>{\n
 s=s.replace('</script></body>','};</script><script src="./account.js"></script></body>',1)
 s=s.replace('<body data-theme="light">','<body data-theme="dark" class="account-locked">',1)
 s=s.replace('</head>','<link rel="stylesheet" href="./account.css"><script src="./supabase-config.js"></script><script src="./account-storage.js"></script></head>',1)
+# New command-deck structure: identity, central module dock, account utilities.
+header=re.search(r'<header id="suiteHeader">(.*?)</header>',s,re.S).group(1)
+logo=re.search(r'<img class="emblem"[^>]+>',header).group(0)
+utilities=re.search(r'<div class="utilities">(.*?)</div>',header,re.S).group(1)
+nav=re.search(r'<nav class="nav".*?</nav>',header,re.S).group(0)
+identity='<div class="squadron-identity"><div class="squadron-seal">'+logo+'</div><div class="squadron-wordmark"><span>BORDER GUARD</span><div><strong>24</strong><b>SQUADRON<small data-copy="system">FLIGHT PREPARATION SYSTEM</small></b></div></div></div>'
+new_header='<header id="suiteHeader" class="command-deck"><div class="command-main">'+identity+nav+'<div class="utilities">'+utilities+'</div></div><div class="command-rule"><span></span><i></i><span></span></div></header>'
+s=re.sub(r'<header id="suiteHeader">.*?</header>',lambda _:new_header,s,count=1,flags=re.S)
 version=hashlib.sha256((r/'account.js').read_bytes()+(r/'account.css').read_bytes()+(r/'modules/map-manager.html').read_bytes()).hexdigest()[:12]
 for asset in ['account.js','account.css','account-storage.js','supabase-config.js','modules/map-manager.html']:
     s=s.replace('./'+asset, './'+asset+'?v='+version)
