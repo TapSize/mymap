@@ -47,7 +47,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  const sharedCard=makeCard('shared'),personalCard=makeCard('personal');host.prepend(sharedCard.section,personalCard.section);
  const active=editor?sharedCard:personalCard,inactive=editor?personalCard:sharedCard;
  const refreshLibrary=createLibraryRefresh(()=>{renderSecondary();permissions();});
- map.on('layeradd layerremove',refreshLibrary);
+ map.on('layeradd layerremove',event=>{if(secondary.some(record=>record.layer===event.layer))refreshLibrary();});
  database.hidden=true;active.content.append(database);
  // Reuse the complete existing editor: the same controls, file importers and appearance editors.
  for(const group of groupNames[active.kind])active.content.append(document.getElementById(group+'Section'));
