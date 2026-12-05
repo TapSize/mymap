@@ -24,7 +24,7 @@ const create=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==unde
 const iconFor=group=>({maps:'map',layers:'layers',markers:'markers',routes:'routes'}[group]);
 
 
-export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language,translate,importShared,notice,baseOff,iconAssets,refreshIcons,importRoutes,exportRoutes}){
+export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language,translate,importShared,notice,baseOff,baseSync,iconAssets,refreshIcons,importRoutes,exportRoutes}){
  const cloud=parent.BGCloud,profile=parent.BG_ACCOUNT_PROFILE;if(!cloud||!profile)throw Error('Account required');
  const editor=new URLSearchParams(location.search).get('scope')==='shared',editable=profile.role==='admin';
  if(editor&&!editable)throw Error('Shared library: administrator only');
@@ -72,7 +72,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   if(show){if(record.group==='maps'){for(const other of secondary.filter(r=>r.group==='maps'&&r!==record)){visible[other.id]=false;if(map.hasLayer(other.layer))map.removeLayer(other.layer);}baseOff(record.name);}if(!map.hasLayer(record.layer))record.layer.addTo(map);}
   else if(map.hasLayer(record.layer))map.removeLayer(record.layer);
  }
- function visibilityChanged(){if(editor)BGStorage.setItem('bg24-shared-editor-visibility',JSON.stringify(visible));else schedule();renderSecondary();}
+ function visibilityChanged(){baseSync?.();if(editor)BGStorage.setItem('bg24-shared-editor-visibility',JSON.stringify(visible));else schedule();renderSecondary();}
  function renderSecondary(){
   const scroll=document.querySelector('.sidebar')?.scrollTop||0;
   inactive.content.replaceChildren();
@@ -103,7 +103,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   const tools=create('div',undefined,'layer-tools'),color=create('input'),opacity=create('input'),output=create('span',Math.round(r.opacity*100)+'%','opacity-value'),remove=create('button');
   color.type='color';color.value=r.color;color.ariaLabel=translate('color');color.oninput=()=>{r.color=color.value;r.colorEdited=true;card.style.setProperty('--layer-color',r.color);applySecondary(r);queueSecondary();};
   opacity.type='range';opacity.className='opacity';opacity.min=0;opacity.max=100;opacity.value=r.opacity*100;opacity.ariaLabel=translate('opacity')+' · '+r.name;opacity.oninput=()=>{r.opacity=Number(opacity.value)/100;output.textContent=opacity.value+'%';applySecondary(r);queueSecondary();};
-  remove.type='button';remove.append(uiIcon('trash'));remove.ariaLabel=translate('remove')+' · '+r.name;remove.title=translate('remove');remove.disabled=secondarySaving;remove.onclick=()=>{if(map.hasLayer(r.layer))map.removeLayer(r.layer);secondary=secondary.filter(other=>other!==r);queueSecondary();renderSecondary();};
+  remove.type='button';remove.append(uiIcon('trash'));remove.ariaLabel=translate('remove')+' · '+r.name;remove.title=translate('remove');remove.disabled=secondarySaving;remove.onclick=()=>{if(map.hasLayer(r.layer))map.removeLayer(r.layer);secondary=secondary.filter(other=>other!==r);baseSync?.();queueSecondary();renderSecondary();};
   tools.append(color,opacity,output,remove);card.append(tools,appearancePanel(r,{tr:translate,assets:secondaryAssets,onRefresh:async()=>{await refreshIcons?.();mergeIcons();},onChange:()=>{applySecondary(r);queueSecondary();}}));
  }
  function queueSecondary(){if(!ready||!canEditSecondary(inactive.kind)||secondaryConflict)return;secondaryDirty=true;secondaryRevision++;clearTimeout(secondaryTimer);secondaryTimer=setTimeout(flushSecondary,1800);}
@@ -144,7 +144,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   }}
   if(inactive.kind==='shared'&&manifest.settings.cloudflareVFR!==false){const remote=createCloudflareVFR(cloud,message=>notice(message,'bad',10000));const row=manifest.settings.rows?.[remote.sourceId]||{};remote.name=row.name||remote.name;remote.opacity=Number.isFinite(row.opacity)?row.opacity:1;remote.layer.setOpacity(remote.opacity);secondary.push(remote);}
   if(editor){for(const route of normalizePlanner(manifest.settings).routes){const points=route.points.map(p=>[p.lat,p.lng]);if(!points.length)continue;const layer=L.featureGroup();L.polyline(points,{color:route.color||'#62a3e8',weight:3}).addTo(layer);for(const ll of points)L.circleMarker(ll,{radius:5,color:'#172a3c',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(layer);secondary.push({id:'personal-route:'+route.id,name:route.name,type:'ROUTE',group:'routes',color:route.color,layer,defaultVisible:route.visible!==false});}}
-  for(const r of secondary)sync(r);renderSecondary();refreshLibrary();
+  for(const r of secondary)sync(r);baseSync?.();renderSecondary();refreshLibrary();
  }
  async function start(){
   for(const c of cards.values())c.status.textContent=t('loading');permissions();
@@ -177,5 +177,5 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  zipInput.onchange=async()=>{const file=zipInput.files[0];zipInput.value='';if(!file||importingScope!==other||!confirm(t(inactive.kind)+'\n'+t('importConfirm')))return;await operation(async()=>{const {manifest,entries}=await readLibraryZIP(file);await mutateSecondary(manifest,entries);},inactive);};
  new MutationObserver(updateText).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});updateText();
- return {start,schedule,flush,editor,refresh:refreshLibrary,iconsChanged(){mergeIcons();for(const record of secondary)applySecondary(record);refreshLibrary();},baseChanged(){if(!ready)return;for(const r of secondary.filter(r=>r.group==='maps')){visible[r.id]=false;if(map.hasLayer(r.layer))map.removeLayer(r.layer);}schedule();renderSecondary();},sharedLayers:()=>secondary.filter(r=>map.hasLayer(r.layer)).map(r=>r.layer)};
+ return {start,schedule,flush,editor,refresh:refreshLibrary,iconsChanged(){mergeIcons();for(const record of secondary)applySecondary(record);refreshLibrary();},baseChanged(){if(!ready)return;for(const r of secondary.filter(r=>r.group==='maps')){visible[r.id]=false;if(map.hasLayer(r.layer))map.removeLayer(r.layer);}schedule();renderSecondary();},selectedBasemap:()=>secondary.find(r=>r.group==='maps'&&(visible[r.id]??r.defaultVisible))||null,sharedLayers:()=>secondary.filter(r=>map.hasLayer(r.layer)).map(r=>r.layer)};
 }
