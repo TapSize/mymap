@@ -1,3 +1,4 @@
+import {createCloudflareVFR} from './cloudflare-vfr.js';
 import {createLibraryRefresh} from './library-refresh.js';
 import {readLibraryZIP} from './library-archive.js';
 import JSZip from 'jszip';
@@ -64,11 +65,11 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
    card.save.hidden=!card.active&&!canEditSecondary(card.kind);iconButton(card.save,'save',t('save'));
   }renderSecondary();permissions();
  }
- function permissions(){inactive.content.inert=secondarySaving||actionBusy;for(const button of inactive.content.querySelectorAll('.asset-transfer button'))button.disabled=secondarySaving||actionBusy||!ready||secondaryConflict;for(const card of cards.values()){const canWrite=card.kind!=='shared'||editable;card.buttons.upload.disabled=card.buttons.clear.disabled=!canWrite||!ready||actionBusy||running||secondarySaving;card.buttons.export.disabled=!ready||actionBusy||running||secondarySaving;card.save.disabled=!ready||conflict||running||actionBusy||secondarySaving||secondaryConflict;card.edit.disabled=!ready||actionBusy||running||secondarySaving;if(!canWrite){card.buttons.upload.title=card.buttons.clear.title=t('adminOnly');}}}
+ function permissions(){inactive.content.inert=secondarySaving||actionBusy;for(const button of inactive.content.querySelectorAll('.asset-transfer button'))button.disabled=button.dataset.mapUploadPaused==='true'||secondarySaving||actionBusy||!ready||secondaryConflict;for(const card of cards.values()){const canWrite=card.kind!=='shared'||editable;card.buttons.upload.disabled=card.buttons.clear.disabled=!canWrite||!ready||actionBusy||running||secondarySaving;card.buttons.export.disabled=!ready||actionBusy||running||secondarySaving;card.save.disabled=!ready||conflict||running||actionBusy||secondarySaving||secondaryConflict;card.edit.disabled=!ready||actionBusy||running||secondarySaving;if(!canWrite){card.buttons.upload.title=card.buttons.clear.title=t('adminOnly');}}}
  const secondaryID=kind=>kind==='shared'?'shared':'personal';
  function sync(record){
   const show=visible[record.id]??record.defaultVisible;
-  if(show){if(record.group==='maps'){for(const other of secondary.filter(r=>r.group==='maps'&&r!==record)){visible[other.id]=false;if(map.hasLayer(other.layer))map.removeLayer(other.layer);}baseOff();}if(!map.hasLayer(record.layer))record.layer.addTo(map);}
+  if(show){if(record.group==='maps'){for(const other of secondary.filter(r=>r.group==='maps'&&r!==record)){visible[other.id]=false;if(map.hasLayer(other.layer))map.removeLayer(other.layer);}baseOff(record.name);}if(!map.hasLayer(record.layer))record.layer.addTo(map);}
   else if(map.hasLayer(record.layer))map.removeLayer(record.layer);
  }
  function visibilityChanged(){if(editor)BGStorage.setItem('bg24-shared-editor-visibility',JSON.stringify(visible));else schedule();renderSecondary();}
@@ -88,8 +89,8 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  function categoryUpload(group){
   const input=create('input');input.type='file';input.multiple=true;input.hidden=true;input.accept='.ms,.kml,.kmz,.geojson,.json,.mbtiles,.gpkg';
-  const button=create('button');iconButton(button,'upload',translate(group==='maps'?'addBasemap':group==='markers'?'addMarkers':'addFiles'));button.disabled=actionBusy||secondarySaving;
-  const card=uploadCard({button,formats:group==='maps'?'MBTiles · GPKG · MS · KML · KMZ':'MS · KML · KMZ · GeoJSON · MBTiles · GPKG',tr:translate,onClick:()=>input.click(),onFiles:files=>addFiles(files,group)});
+  const button=create('button');iconButton(button,'upload',translate(group==='maps'?'addBasemap':group==='markers'?'addMarkers':'addFiles'));button.disabled=group==='maps'||actionBusy||secondarySaving;if(group==='maps'){button.dataset.mapUploadPaused='true';button.title=button.ariaLabel=['Загрузка карт временно отключена','Завантаження карт тимчасово вимкнено','Map uploads temporarily disabled','Import de cartes temporairement désactivé'][['ru','uk','en','fr'].indexOf(language())];}
+  const card=uploadCard({button,formats:group==='maps'?'MBTiles · GPKG · MS · KML · KMZ':'MS · KML · KMZ · GeoJSON · MBTiles · GPKG',tr:translate,onClick:()=>input.click(),onFiles:files=>{if(group!=='maps')addFiles(files,group);}});
   input.onchange=()=>{const files=[...input.files];input.value='';addFiles(files,group);};card.append(input);return card;
  }
  function applySecondary(record){mergeIcons();
@@ -110,7 +111,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   if(!secondaryDirty)return true;if(secondarySaving||secondaryConflict||!ready)return false;
   secondarySaving=true;const savedRevision=secondaryRevision;let succeeded=false;clearTimeout(secondaryTimer);permissions();inactive.status.textContent='↑ '+t('save');
   try{
-   const payload=secondaryPayload||{manifest:{format:'bg24-map-database',version:1,settings:{rows:{}},files:[],icons:[]},files:[],icons:[]},manifest=structuredClone(payload.manifest),entries=new Map();manifest.settings.rows={};manifest.files=[];manifest.settings.routes=[];manifest.settings.aircraftFleet=[];manifest.settings.myMarker=null;delete manifest.settings.secondaryVisibility;delete manifest.settings.sharedVisibility;
+   const payload=secondaryPayload||{manifest:{format:'bg24-map-database',version:1,settings:{rows:{}},files:[],icons:[]},files:[],icons:[]},manifest=structuredClone(payload.manifest),entries=new Map();manifest.settings.rows={};manifest.settings.cloudflareVFR=secondary.some(record=>record.remote);manifest.files=[];manifest.settings.routes=[];manifest.settings.aircraftFleet=[];manifest.settings.myMarker=null;delete manifest.settings.secondaryVisibility;delete manifest.settings.sharedVisibility;
    for(const file of payload.files){const owned=secondary.filter(r=>r.fileId===file.id);if(!owned.length)continue;if(/\.ms$/i.test(file.name)&&owned.every((r,i)=>r.sourceKey==='ms:'+i&&r.layer.originalData)){const escape=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;');const xml='<?xml version="1.0" encoding="UTF-8"?><mapSources>'+owned.map(r=>'<customMapSource><name>'+escape(r.name)+'</name><geojson><![CDATA['+JSON.stringify(r.layer.originalData).replace(/\]\]>/g,']]]]><![CDATA[>')+']]></geojson></customMapSource>').join('')+'</mapSources>';file.restorePath='snapshots/ms/'+file.id+'.ms';file.restoreFile=new File([xml],file.id+'.ms',{type:'application/xml'});}const entry={...file};delete entry.file;delete entry.restoreFile;entry.keys=owned.map(r=>r.sourceKey);manifest.files.push(entry);entries.set(entry.path,file.file);if(entry.restorePath&&file.restoreFile)entries.set(entry.restorePath,file.restoreFile);}
    secondary.forEach((r,i)=>{manifest.settings.rows[r.sourceId]={name:r.name,role:r.role||'overlay',visible:r.defaultVisible,opacity:r.opacity,color:r.color,colorEdited:r.colorEdited,appearance:r.appearance,featureOverrides:r.featureOverrides,order:i};});
    for(const icon of payload.icons)entries.set(icon.path,icon.file);
@@ -119,13 +120,14 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   finally{secondarySaving=false;permissions();if(secondaryDirty&&succeeded&&!secondaryConflict)secondaryTimer=setTimeout(flushSecondary,1800);}
  }
  async function addFiles(files,group){
+  if(group==='maps'){notice('Загрузка карт временно отключена · Cloudflare R2','warn');return;}
   if(!canEditSecondary(inactive.kind)||actionBusy||secondarySaving||secondaryConflict||!ready)return;
   actionBusy=true;permissions();const failures=[];
   try{
    secondaryPayload||={manifest:{format:'bg24-map-database',version:1,settings:{rows:{}},files:[],icons:[]},files:[],icons:[]};
    for(const file of [...files]){try{
-    if(file.size>50*1024*1024)throw Error(file.name+' — MAX 50 MB / Supabase Storage');if(file.size>(matchMedia('(max-width:650px)').matches?300:800)*1024*1024)throw Error('File exceeds browser size limit');
-    const id='shared_'+crypto.randomUUID().replace(/-/g,''),entry={id,name:file.name,path:(group==='maps'?'maps':group==='markers'?'markers':'layers')+'/'+file.name.split('.').at(-1).toLowerCase()+'/'+id+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),file},results=await importShared(entry);entry.keys=[];
+    if(/\.mbtiles$/i.test(file.name))throw Error('Загрузка карт временно отключена');if(file.size>50*1024*1024)throw Error(file.name+' — MAX 50 MB / Supabase Storage');if(file.size>(matchMedia('(max-width:650px)').matches?300:800)*1024*1024)throw Error('File exceeds browser size limit');
+    const id='shared_'+crypto.randomUUID().replace(/-/g,''),entry={id,name:file.name,path:(group==='maps'?'maps':group==='markers'?'markers':'layers')+'/'+file.name.split('.').at(-1).toLowerCase()+'/'+id+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),file},results=await importShared(entry);if(results.items.some(item=>/GPKG.*tiles|MBTiles/i.test(item.type||'')))throw Error('Загрузка карт временно отключена');entry.keys=[];
     for(const item of results.items){const key=id+'::'+item.key,record={...item,id:'shared:'+key,sourceId:key,fileId:id,fileSize:file.size,sourceKey:item.key,role:group==='maps'?'basemap':'overlay',color:'#347ac4',colorEdited:false,opacity:1,defaultVisible:group!=='maps'};record.group=record.role==='basemap'?'maps':record.layer.originalData?.features?.every(f=>['Point','MultiPoint'].includes(f.geometry?.type))?'markers':'layers';attachFeatureEditor(record);applySecondary(record);secondary.push(record);entry.keys.push(item.key);sync(record);refreshLibrary();}
     if(entry.keys.length)secondaryPayload.files.push(entry);else throw Error('No supported layers');
    }catch(error){failures.push(file.name+': '+error.message);}}
@@ -134,12 +136,13 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  async function removeSecondary(){for(const r of secondary)if(map.hasLayer(r.layer))map.removeLayer(r.layer);secondary=[];secondaryPayload=null;}
  async function loadSecondary(){
-  await removeSecondary();const manifest=await cloud.loadLibrary(other);if(!manifest?.files){renderSecondary();return;}validateManifest(manifest);const payload=await cloud.libraryPayload(manifest);secondaryPayload=payload;const assets=new Map();secondaryAssets=assets;
+  await removeSecondary();let manifest=await cloud.loadLibrary(other);if(inactive.kind==='shared'&&!manifest?.files)manifest={format:'bg24-map-database',version:1,settings:{rows:{}},files:[],icons:[]};if(!manifest?.files){renderSecondary();return;}validateManifest(manifest);const payload=await cloud.libraryPayload(manifest);secondaryPayload=payload;const assets=new Map();secondaryAssets=assets;
   for(const icon of payload.icons)assets.set(icon.id,{name:icon.name,dataURL:await decodeIcon(new File([icon.file],icon.name)),file:icon.file});
   for(const file of payload.files){const results=await importShared(file);for(const item of results.items){const key=file.id+'::'+item.key,row=manifest.settings.rows?.[key]||{},record={...item,...row,sourceId:key,fileId:file.id,fileSize:file.file.size,sourceKey:item.key,id:secondaryID(inactive.kind)+':'+key,appearance:row.appearance,featureOverrides:row.featureOverrides};
    record.opacity=Number.isFinite(row.opacity)?Math.max(0,Math.min(1,row.opacity)):1;record.color=/^#[0-9a-f]{6}$/i.test(row.color)?row.color:'#347ac4';record.colorEdited=row.colorEdited===true;record.group=record.role==='basemap'?'maps':record.layer.originalData?.features?.every(f=>['Point','MultiPoint'].includes(f.geometry?.type))?'markers':'layers';record.defaultVisible=record.group==='maps'?false:row.visible!==false;
    applyAppearance(record,assets);if(record.layer.setOpacity)record.layer.setOpacity(record.opacity??1);else record.layer.setStyle?.({opacity:record.opacity??1,color:record.color});attachFeatureEditor(record);secondary.push(record);
   }}
+  if(inactive.kind==='shared'&&manifest.settings.cloudflareVFR!==false){const remote=createCloudflareVFR(cloud,message=>notice(message,'bad',10000));const row=manifest.settings.rows?.[remote.sourceId]||{};remote.name=row.name||remote.name;remote.opacity=Number.isFinite(row.opacity)?row.opacity:1;remote.layer.setOpacity(remote.opacity);secondary.push(remote);}
   if(editor){for(const route of normalizePlanner(manifest.settings).routes){const points=route.points.map(p=>[p.lat,p.lng]);if(!points.length)continue;const layer=L.featureGroup();L.polyline(points,{color:route.color||'#62a3e8',weight:3}).addTo(layer);for(const ll of points)L.circleMarker(ll,{radius:5,color:'#172a3c',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(layer);secondary.push({id:'personal-route:'+route.id,name:route.name,type:'ROUTE',group:'routes',color:route.color,layer,defaultVisible:route.visible!==false});}}
   for(const r of secondary)sync(r);renderSecondary();refreshLibrary();
  }
@@ -156,6 +159,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  function schedule(){if(!ready||conflict)return;clearTimeout(timer);timer=setTimeout(flush,2500);}
  async function mutateSecondary(manifest,entries){
+  if(manifest.files?.some(file=>file.path?.startsWith('maps/')||/\.mbtiles$/i.test(file.name)||file.keys?.some(key=>manifest.settings?.rows?.[file.id+'::'+key]?.role==='basemap')))throw Error('Загрузка карт временно отключена; слои и метки доступны');
   if(inactive.kind==='shared'&&!editable)throw Error(t('adminOnly'));
   if(inactive.kind==='shared'){manifest=structuredClone(manifest);manifest.settings.routes=[];manifest.settings.aircraftFleet=[];manifest.settings.myMarker=null;}
   await cloud.saveLibrary(other,manifest,entries,(sent,total)=>inactive.status.textContent='↑ '+Math.round(sent/total*100)+'%');await loadSecondary();inactive.status.textContent=t('saved');
@@ -168,7 +172,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
   card.buttons.upload.onclick=()=>{if(card.kind==='shared'&&!editable)return;if(card.active){if(!editor){importRoutes();}else database.querySelector('.database-actions button:last-child')?.click();}else{importingScope=other;zipInput.click();}};
   card.buttons.export.onclick=()=>card.active?(!editor?exportRoutes():database.querySelector('.database-actions button:first-child')?.click()):operation(exportSecondary,card);
   card.buttons.clear.onclick=async()=>{if(card.kind==='shared'&&!editable)return;if(!confirm(t(card.kind)+'\n'+t('clearConfirm')))return;
-   if(card.active){await clearActive();await flush();}else await operation(()=>mutateSecondary({format:'bg24-map-database',version:1,updated:new Date().toISOString(),settings:{rows:{},routes:[],aircraftFleet:[]},files:[],icons:[]},new Map()),card);
+   if(card.active){await clearActive();await flush();}else await operation(()=>mutateSecondary({format:'bg24-map-database',version:1,updated:new Date().toISOString(),settings:{rows:{},routes:[],aircraftFleet:[],cloudflareVFR:false},files:[],icons:[]},new Map()),card);
   };
  }
  zipInput.onchange=async()=>{const file=zipInput.files[0];zipInput.value='';if(!file||importingScope!==other||!confirm(t(inactive.kind)+'\n'+t('importConfirm')))return;await operation(async()=>{const {manifest,entries}=await readLibraryZIP(file);await mutateSecondary(manifest,entries);},inactive);};
