@@ -1,3 +1,4 @@
+import {createLibraryRefresh} from './library-refresh.js';
 import {readLibraryZIP} from './library-archive.js';
 import JSZip from 'jszip';
 import * as L from 'leaflet';
@@ -45,6 +46,8 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  const sharedCard=makeCard('shared'),personalCard=makeCard('personal');host.prepend(sharedCard.section,personalCard.section);
  const active=editor?sharedCard:personalCard,inactive=editor?personalCard:sharedCard;
+ const refreshLibrary=createLibraryRefresh(()=>{renderSecondary();permissions();});
+ map.on('layeradd layerremove',refreshLibrary);
  database.hidden=true;active.content.append(database);
  // Reuse the complete existing editor: the same controls, file importers and appearance editors.
  for(const group of groupNames[active.kind])active.content.append(document.getElementById(group+'Section'));
@@ -70,6 +73,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  function visibilityChanged(){if(editor)BGStorage.setItem('bg24-shared-editor-visibility',JSON.stringify(visible));else schedule();renderSecondary();}
  function renderSecondary(){
+  const scroll=document.querySelector('.sidebar')?.scrollTop||0;
   inactive.content.replaceChildren();
   for(const group of groupNames[inactive.kind]){
    const rows=secondary.filter(r=>r.group===group),details=create('details',undefined,'library-section secondary-category'),summary=create('summary'),toggle=create('input'),symbol=create('i',undefined,'section-symbol');details.dataset.group=group;details.open=BGStorage.getItem('bg24-map-open-'+inactive.kind+'-'+group)==='true';
@@ -77,9 +81,10 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
    toggle.onclick=e=>e.stopPropagation();toggle.onchange=()=>{for(const r of rows){visible[r.id]=toggle.checked;sync(r);}visibilityChanged();};
    details.ontoggle=()=>BGStorage.setItem('bg24-map-open-'+inactive.kind+'-'+group,String(details.open));
    const body=create('div',undefined,'secondary-category-body');if(group==='maps'&&builtInBasemaps)body.append(builtInBasemaps);if(canEditSecondary(inactive.kind))body.append(categoryUpload(group));if(!rows.length&&group!=='maps')body.append(create('div',t('empty'),'base-empty'));
-   for(const r of rows){const card=create('section',undefined,'layer readonly-layer'+((visible[r.id]??r.defaultVisible)?'':' off'));card.style.setProperty('--layer-color',r.color||'#609eea');const head=create('div',undefined,'layer-head'),check=create('input'),name=create('span',r.name,'layer-name'),fit=create('button');check.type='checkbox';check.checked=visible[r.id]??r.defaultVisible;check.ariaLabel=t(inactive.kind)+' · '+r.name;check.onchange=()=>{visible[r.id]=check.checked;sync(r);visibilityChanged();};fit.type='button';fit.append(uiIcon('locate'));fit.title=r.name;fit.ariaLabel=r.name+' · ⌖';fit.onclick=()=>{const bounds=r.layer.getBounds?.()||r.bounds;if(bounds?.isValid?.())map.fitBounds(bounds,{padding:[35,35],maxZoom:16});};head.append(check,name,fit);card.append(head,create('div',(r.type||t(group))+' · '+formatBytes(r.fileSize),'layer-type'));if(canEditSecondary(inactive.kind))enhanceRow(card,r);body.append(card);}
+   for(const r of rows){const card=create('section',undefined,'layer readonly-layer'+((visible[r.id]??r.defaultVisible)?'':' off'));card.style.setProperty('--layer-color',r.color||'#609eea');const head=create('div',undefined,'layer-head'),check=create('input'),name=create('span',r.name,'layer-name'),fit=create('button');check.type='checkbox';check.checked=visible[r.id]??r.defaultVisible;check.ariaLabel=t(inactive.kind)+' · '+r.name;check.onchange=()=>{visible[r.id]=check.checked;sync(r);visibilityChanged();};fit.type='button';fit.append(uiIcon('locate'));fit.title=r.name;fit.ariaLabel=r.name+' · ⌖';fit.onclick=()=>{const bounds=r.layer.getBounds?.()||r.bounds;if(bounds?.isValid?.())map.fitBounds(bounds,{padding:[35,35],maxZoom:16});};head.append(check,name,fit);card.append(head,create('div',(r.type||t(group))+' · '+formatBytes(r.fileSize),'layer-type'));body.append(card);if(canEditSecondary(inactive.kind)){try{enhanceRow(card,r);}catch(error){card.append(create('small',error.message,'layer-notice'));console.error('Layer editor:',r.name,error);}}}
    details.append(body);inactive.content.append(details);
   }
+  const sidebar=document.querySelector('.sidebar');if(sidebar)sidebar.scrollTop=scroll;
  }
  function categoryUpload(group){
   const input=create('input');input.type='file';input.multiple=true;input.hidden=true;input.accept='.ms,.kml,.kmz,.geojson,.json,.mbtiles,.gpkg';
@@ -121,11 +126,11 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
    for(const file of [...files]){try{
     if(file.size>50*1024*1024)throw Error(file.name+' — MAX 50 MB / Supabase Storage');if(file.size>(matchMedia('(max-width:650px)').matches?300:800)*1024*1024)throw Error('File exceeds browser size limit');
     const id='shared_'+crypto.randomUUID().replace(/-/g,''),entry={id,name:file.name,path:(group==='maps'?'maps':group==='markers'?'markers':'layers')+'/'+file.name.split('.').at(-1).toLowerCase()+'/'+id+'_'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),file},results=await importShared(entry);entry.keys=[];
-    for(const item of results.items){const key=id+'::'+item.key,record={...item,id:'shared:'+key,sourceId:key,fileId:id,fileSize:file.size,sourceKey:item.key,role:group==='maps'?'basemap':'overlay',color:'#347ac4',colorEdited:false,opacity:1,defaultVisible:group!=='maps'};record.group=record.role==='basemap'?'maps':record.layer.originalData?.features?.every(f=>['Point','MultiPoint'].includes(f.geometry?.type))?'markers':'layers';attachFeatureEditor(record);applySecondary(record);secondary.push(record);entry.keys.push(item.key);sync(record);}
+    for(const item of results.items){const key=id+'::'+item.key,record={...item,id:'shared:'+key,sourceId:key,fileId:id,fileSize:file.size,sourceKey:item.key,role:group==='maps'?'basemap':'overlay',color:'#347ac4',colorEdited:false,opacity:1,defaultVisible:group!=='maps'};record.group=record.role==='basemap'?'maps':record.layer.originalData?.features?.every(f=>['Point','MultiPoint'].includes(f.geometry?.type))?'markers':'layers';attachFeatureEditor(record);applySecondary(record);secondary.push(record);entry.keys.push(item.key);sync(record);refreshLibrary();}
     if(entry.keys.length)secondaryPayload.files.push(entry);else throw Error('No supported layers');
    }catch(error){failures.push(file.name+': '+error.message);}}
    renderSecondary();if(secondaryPayload.files.length){secondaryDirty=true;secondaryRevision++;await flushSecondary();}renderSecondary();if(failures.length)notice(failures.join('\n'),'bad',18000);
-  }finally{actionBusy=false;permissions();}
+  }finally{actionBusy=false;permissions();refreshLibrary();}
  }
  async function removeSecondary(){for(const r of secondary)if(map.hasLayer(r.layer))map.removeLayer(r.layer);secondary=[];secondaryPayload=null;}
  async function loadSecondary(){
@@ -136,11 +141,11 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
    applyAppearance(record,assets);if(record.layer.setOpacity)record.layer.setOpacity(record.opacity??1);else record.layer.setStyle?.({opacity:record.opacity??1,color:record.color});attachFeatureEditor(record);secondary.push(record);
   }}
   if(editor){for(const route of normalizePlanner(manifest.settings).routes){const points=route.points.map(p=>[p.lat,p.lng]);if(!points.length)continue;const layer=L.featureGroup();L.polyline(points,{color:route.color||'#62a3e8',weight:3}).addTo(layer);for(const ll of points)L.circleMarker(ll,{radius:5,color:'#172a3c',fillColor:'#fff',fillOpacity:1,weight:2}).addTo(layer);secondary.push({id:'personal-route:'+route.id,name:route.name,type:'ROUTE',group:'routes',color:route.color,layer,defaultVisible:route.visible!==false});}}
-  for(const r of secondary)sync(r);renderSecondary();
+  for(const r of secondary)sync(r);renderSecondary();refreshLibrary();
  }
  async function start(){
   for(const c of cards.values())c.status.textContent=t('loading');permissions();
-  try{const manifest=await cloud.loadLibrary(scope);if(manifest?.files){validateManifest(manifest);visible=!editor?(manifest.settings.secondaryVisibility||Object.fromEntries(Object.entries(manifest.settings.sharedVisibility||{}).map(([k,v])=>['shared:'+k,v]))):JSON.parse(BGStorage.getItem('bg24-shared-editor-visibility')||'{}');const personal=structuredClone(manifest);if(!editor){personal.files=[];personal.icons=[];personal.cloudFiles={};personal.settings.rows={};personal.settings.myMarker=null;}await hydrate(await cloud.libraryPayload(personal));}await loadSecondary();ready=true;for(const c of cards.values())c.status.textContent=t('saved');updateText();}
+  try{const manifest=await cloud.loadLibrary(scope);if(manifest?.files){validateManifest(manifest);visible=!editor?(manifest.settings.secondaryVisibility||Object.fromEntries(Object.entries(manifest.settings.sharedVisibility||{}).map(([k,v])=>['shared:'+k,v]))):JSON.parse(BGStorage.getItem('bg24-shared-editor-visibility')||'{}');const personal=structuredClone(manifest);if(!editor){personal.files=[];personal.icons=[];personal.cloudFiles={};personal.settings.rows={};personal.settings.myMarker=null;}await hydrate(await cloud.libraryPayload(personal));}await loadSecondary();ready=true;refreshLibrary();for(const c of cards.values())c.status.textContent=t('saved');updateText();}
   catch(error){active.status.textContent=error.message;notice(error.message,'bad',18000);throw error;}
  }
  async function flush(){
@@ -168,5 +173,5 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  zipInput.onchange=async()=>{const file=zipInput.files[0];zipInput.value='';if(!file||importingScope!==other||!confirm(t(inactive.kind)+'\n'+t('importConfirm')))return;await operation(async()=>{const {manifest,entries}=await readLibraryZIP(file);await mutateSecondary(manifest,entries);},inactive);};
  new MutationObserver(updateText).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});updateText();
- return {start,schedule,flush,editor,iconsChanged(){mergeIcons();for(const record of secondary)applySecondary(record);},baseChanged(){if(!ready)return;for(const r of secondary.filter(r=>r.group==='maps')){visible[r.id]=false;if(map.hasLayer(r.layer))map.removeLayer(r.layer);}schedule();renderSecondary();},sharedLayers:()=>secondary.filter(r=>map.hasLayer(r.layer)).map(r=>r.layer)};
+ return {start,schedule,flush,editor,refresh:refreshLibrary,iconsChanged(){mergeIcons();for(const record of secondary)applySecondary(record);refreshLibrary();},baseChanged(){if(!ready)return;for(const r of secondary.filter(r=>r.group==='maps')){visible[r.id]=false;if(map.hasLayer(r.layer))map.removeLayer(r.layer);}schedule();renderSecondary();},sharedLayers:()=>secondary.filter(r=>map.hasLayer(r.layer)).map(r=>r.layer)};
 }
