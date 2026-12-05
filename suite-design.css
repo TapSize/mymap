@@ -32,3 +32,36 @@ table{color:var(--ink)}th{color:var(--muted);background:var(--soft)!important}td
 @media print{body{--bg:#fff;--surface:#fff;--ink:#111;--line:#ccc;background:white!important}.system-action{box-shadow:none!important}}
 /* Circuit diagrams and the nested 3D viewer use the same surfaces. */
 .card,.turn-card,.leg-card,.windbar,.controlstrip{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important;border-radius:13px!important;box-shadow:var(--shadow)!important}.card-head,.turn-head,.sheetbar{background:var(--soft)!important;border-color:var(--line)!important;color:var(--ink)!important}.sheet,.scroll,.suite-diagram-scroll{background:var(--bg)!important;border-color:var(--line)!important}.card-icon,.turn-number,.turn-digit{background:var(--accent-soft)!important;color:var(--accent)!important}.circle-result,.drift-band,.result-details,.controlstrip .actions{background:var(--soft)!important;color:var(--ink)!important;border-color:var(--line)!important}.dim,.metric-label,.turn-title,.unit,.units,.tip{color:var(--muted)!important}.bottom,.hud{background:var(--surface)!important;border-color:var(--line)!important;color:var(--ink)!important}.bottom{box-shadow:0 -4px 20px #0001}.controls button{border-radius:9px!important}.controls .primary{color:var(--bg)!important}.hud .phase,.hud .subtitle{color:var(--muted)!important}
+/* Light theme: explicit contrast and surface hierarchy, shared by every module. */
+body[data-theme=light]{--bg:#e6ebef;--surface:#ffffff;--soft:#dce5ea;--ink:#142c38;--muted:#465f6c;--line:#a5b8c3;--border:var(--line);--accent:#346322;--accent-soft:#e0ebd6;--blue:#1759a0;--scene:#d9e3e9;--good:#08755c;--warn:#8f5905;--bad:#b32740;--shadow:0 5px 18px #193a4c12;--wash:#e3edf4;--green:#08755c;--crew:#1759a0;--fuel:#08755c;--cargo:#8f5905;--kit:#6b4892}
+body[data-theme=light] :is(.panel,.control-section,.chart-card,.chart-section,.stage-panel,.library-base-card,.auth-card,.user-card,.weather-hero,.card,.turn-card,.leg-card){border-color:#b3c3cc!important;box-shadow:0 3px 12px #18384b0c!important}
+body[data-theme=light] :is(.panelhead,.card-head,.turn-head,.drawer-head){background:#edf2f5!important;border-bottom:1px solid #c4d0d7!important}
+body[data-theme=light] :is(.eyebrow,.group-label,.section-label,.stat-label,.metric-label,.scene-caption,.input-limit,.layer-type,.formats,.base-card-tag){color:#405b69!important;opacity:1!important}
+body[data-theme=light] :is(.base-card-status,.base-card-heading p,.auth-help,.intro,.file-status,.model-credit,.support){color:#465f6c!important;opacity:1}
+body[data-theme=light] :is(input:not([type=range]):not([type=checkbox]):not([type=color]),select,textarea){background:#f7fafc!important;border-color:#708b9b!important;color:#142c38!important}
+body[data-theme=light] input::placeholder,body[data-theme=light] textarea::placeholder{color:#617986;opacity:1}
+body[data-theme=light] :is(button,.workspace-tabs,.view-switch){border-color:#a5b8c3}
+body[data-theme=light] :is(.workspace-tabs [aria-selected=true],.workspace-tabs .active,.view-switch .active,.admin-tabs .active){background:#dce9d2!important;color:#244e16!important;font-weight:700}
+body[data-theme=light] :is(.secondary-category,.library-section){background:#f5f8fa!important;border-color:#b4c5cf!important}
+body[data-theme=light] :is(.layer,.readonly-layer,.stage-card,.route-library-row){background:#fff!important;border-color:#b4c5cf!important}
+body[data-theme=light] .stage-card.active{background:#edf4e7!important;border-color:#346322!important;box-shadow:inset 3px 0 #346322!important}
+body[data-theme=light] :is(.base-card-heading,.weather-hero){background:linear-gradient(120deg,#edf3e7,#fff)!important}
+body[data-theme=light] :is(.scene-wrap,.map-shell){background:#d9e3e9!important}
+body[data-theme=light] :is(.chart-heading,.chart-readout,.chart-legend,.chart-title,.stat-value,.stage-figures,.result-time){color:#142c38!important}
+body[data-theme=light] :is(.floating-tools button,.map-badge,.map-hint){background:#fff!important;color:#183a4b!important;border-color:#8ca4b1!important;box-shadow:0 3px 14px #112d3e26}
+body[data-theme=light] .upload.asset-transfer{background:#f5f8fa!important;border-color:#879eab!important}
+body[data-theme=light] .base-transfer{background:#f0f5f7!important;border-color:#b0c2cb!important}
+body[data-theme=light] .base-transfer.upload{color:#346322!important}body[data-theme=light] .base-transfer.export{color:#08755c!important}body[data-theme=light] .base-transfer.clear{color:#b32740!important}
+body[data-theme=light] :is(.section-symbol,.card-icon){background:#e0e9ed!important;color:#284d60!important}
+body[data-theme=light] :is(.icon-gallery-tile,.admin-metric){border-color:#b3c3cc!important;background:#edf2f5!important}
+body[data-theme=light] .icon-gallery-tile img{filter:drop-shadow(0 0 1px #17374d)}
+body[data-theme=light] .scene-direct-inputs .scene-weight-field{--field-surface:#ffffff;border-color:#708b9b!important;box-shadow:0 2px 7px #18384b14!important}
+body[data-theme=light] .scene-direct-inputs .scene-weight-field.selected,body[data-theme=light] .scene-direct-inputs .scene-weight-field:focus-within{border-color:#346322!important;box-shadow:0 0 0 2px #34632224!important}
+body[data-theme=light] .scene-weight-caption{color:#405b69!important;font-weight:650}
+body[data-theme=light] .scene-weight-unit{color:#405b69!important;opacity:1}body[data-theme=light] .scene-weight-pen{stroke:#405b69!important;opacity:.8}
+body[data-theme=light] #suiteHeader.command-deck{--deck:#fff;--deck-edge:#afc0c9;--deck-text:#142c38;--deck-muted:#465f6c;--deck-green:#346322;box-shadow:0 4px 15px #193a4c18}
+body[data-theme=light] #suiteHeader.command-deck .nav{background:#eef3f5;border-color:#bdccd4}body[data-theme=light] #suiteHeader.command-deck .nav button[aria-current=page]{background:#346322!important;color:#fff!important}
+body[data-theme=light] #suiteHeader.command-deck .nav button:not([aria-current=page]){color:#405b69!important}body[data-theme=light] #suiteHeader.command-deck .profile-menu>summary{background:#f0f5f7!important}
+body[data-theme=light] :is(.sheet,.suite-diagram-scroll){background:#e2eaf0!important}body[data-theme=light] :is(.sheetbar,.controlstrip,.windbar){border-color:#a5b8c3!important}
+body[data-theme=light] :is(.metric-time,.metric-radius,.bearing-value,.value,.turn-title){opacity:1}
+body[data-theme=light] .role-badge.admin{color:#b32740!important;background:#fce8ec!important}body[data-theme=light] .role-badge.moderator{color:#8f5905!important;background:#fbefd9!important}
