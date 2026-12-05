@@ -3,7 +3,7 @@ import {PMTiles} from 'pmtiles';
 const MAP_URL='https://bg24-maps-api.bogdankravcenko91.workers.dev/maps/VFR.pmtiles';
 export const VFR_SOURCE={id:'cloudflare_vfr',name:'VFR',url:MAP_URL,size:728354977,bounds:[21.9239,43.8792,40.5327,52.8065],minZoom:1,maxZoom:12};
 export class AuthenticatedMapSource{
- constructor(getSession,fetcher=fetch){this.getSession=getSession;this.fetcher=fetcher;}
+ constructor(getSession,fetcher=globalThis.fetch.bind(globalThis)){this.getSession=getSession;this.fetcher=fetcher;}
  getKey(){return MAP_URL;}
  async getBytes(offset,length,signal){
   if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(length)||offset<0||length<=0||length>16*1024*1024)throw Error('Invalid map byte range');
