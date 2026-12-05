@@ -105,7 +105,7 @@ weatherController=createWeather({map,element:$('weatherWorkspace'),language:()=>
 // The shared shell owns theme and language; module state and old import formats stay intact.
 if(parent!==window){
  document.body.classList.add('suite-embedded');
- const png=$('makePNG');if(png){document.querySelector('.floating-tools').append(png);png.style.width='auto';png.style.maxWidth='110px';}
+ // PNG shares the same stable toolbar in embedded, standalone and fullscreen views.
  addEventListener('message',event=>{
   if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='suite-settings')return;
   const data=event.data;let changed=false;
