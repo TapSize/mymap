@@ -1,3 +1,4 @@
+import {offlineMapControls} from './offline-map-ui.js';
 import {createCloudflareVFR} from './cloudflare-vfr.js';
 import {createLibraryRefresh} from './library-refresh.js';
 import {readLibraryZIP} from './library-archive.js';
@@ -47,6 +48,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  const sharedCard=makeCard('shared'),personalCard=makeCard('personal');host.prepend(sharedCard.section,personalCard.section);
  const active=editor?sharedCard:personalCard,inactive=editor?personalCard:sharedCard;
+ const cacheSubscriptions=[];
  const refreshLibrary=createLibraryRefresh(()=>{renderSecondary();permissions();});
  map.on('layeradd layerremove',event=>{if(secondary.some(record=>record.layer===event.layer))refreshLibrary();});
  database.hidden=true;active.content.append(database);
@@ -74,6 +76,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
  }
  function visibilityChanged(){baseSync?.();if(editor)BGStorage.setItem('bg24-shared-editor-visibility',JSON.stringify(visible));else schedule();renderSecondary();}
  function renderSecondary(){
+  for(const unsubscribe of cacheSubscriptions.splice(0))unsubscribe();
   const scroll=document.querySelector('.sidebar')?.scrollTop||0;
   inactive.content.replaceChildren();
   for(const group of groupNames[inactive.kind]){
@@ -82,7 +85,7 @@ export function createCloudLibrary({map,getSnapshot,hydrate,clearActive,language
    toggle.onclick=e=>e.stopPropagation();toggle.onchange=()=>{for(const r of rows){visible[r.id]=toggle.checked;sync(r);}visibilityChanged();};
    details.ontoggle=()=>BGStorage.setItem('bg24-map-open-'+inactive.kind+'-'+group,String(details.open));
    const body=create('div',undefined,'secondary-category-body');if(group==='maps'&&builtInBasemaps)body.append(builtInBasemaps);if(canEditSecondary(inactive.kind))body.append(categoryUpload(group));if(!rows.length&&group!=='maps')body.append(create('div',t('empty'),'base-empty'));
-   for(const r of rows){const card=create('section',undefined,'layer readonly-layer'+((visible[r.id]??r.defaultVisible)?'':' off'));card.style.setProperty('--layer-color',r.color||'#609eea');const head=create('div',undefined,'layer-head'),check=create('input'),name=create('span',r.name,'layer-name'),fit=create('button');check.type='checkbox';check.checked=visible[r.id]??r.defaultVisible;check.ariaLabel=t(inactive.kind)+' · '+r.name;check.onchange=()=>{visible[r.id]=check.checked;sync(r);visibilityChanged();};fit.type='button';fit.append(uiIcon('locate'));fit.title=r.name;fit.ariaLabel=r.name+' · ⌖';fit.onclick=()=>{const bounds=r.layer.getBounds?.()||r.bounds;if(bounds?.isValid?.())map.fitBounds(bounds,{padding:[35,35],maxZoom:16});};head.append(check,name,fit);card.append(head,create('div',(r.type||t(group))+' · '+formatBytes(r.fileSize),'layer-type'));body.append(card);if(canEditSecondary(inactive.kind)){try{enhanceRow(card,r);}catch(error){card.append(create('small',error.message,'layer-notice'));console.error('Layer editor:',r.name,error);}}}
+   for(const r of rows){const card=create('section',undefined,'layer readonly-layer'+((visible[r.id]??r.defaultVisible)?'':' off'));card.style.setProperty('--layer-color',r.color||'#609eea');const head=create('div',undefined,'layer-head'),check=create('input'),name=create('span',r.name,'layer-name'),fit=create('button');check.type='checkbox';check.checked=visible[r.id]??r.defaultVisible;check.ariaLabel=t(inactive.kind)+' · '+r.name;check.onchange=()=>{visible[r.id]=check.checked;sync(r);visibilityChanged();};fit.type='button';fit.append(uiIcon('locate'));fit.title=r.name;fit.ariaLabel=r.name+' · ⌖';fit.onclick=()=>{const bounds=r.layer.getBounds?.()||r.bounds;if(bounds?.isValid?.())map.fitBounds(bounds,{padding:[35,35],maxZoom:16});};head.append(check,name,fit);let cacheControls;if(r.offline){head.classList.add('has-offline-map');cacheControls=offlineMapControls({offline:r.offline,name:r.name,language,notice});head.append(cacheControls.button);cacheSubscriptions.push(cacheControls.unsubscribe);}card.append(head,create('div',(r.type||t(group))+' · '+formatBytes(r.fileSize),'layer-type'));if(cacheControls)card.append(cacheControls.panel);body.append(card);if(canEditSecondary(inactive.kind)){try{enhanceRow(card,r);}catch(error){card.append(create('small',error.message,'layer-notice'));console.error('Layer editor:',r.name,error);}}}
    details.append(body);inactive.content.append(details);
   }
   const sidebar=document.querySelector('.sidebar');if(sidebar)sidebar.scrollTop=scroll;
