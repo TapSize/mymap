@@ -17,11 +17,11 @@
     "tus-js-client": "^4.3.1"
   },
   "name": "border-guard-flight-system",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
-    "test": "node scripts/verify.cjs && node scripts/test-accounts.cjs && node scripts/test-permissions.cjs && node scripts/test-library-archive.cjs && node scripts/test-flight-plan.cjs && node scripts/test-basemap-state.cjs && node scripts/test-terrain.cjs && node scripts/test-offline-map.cjs",
+    "test": "node scripts/verify.cjs && node scripts/test-accounts.cjs && node scripts/test-permissions.cjs && node scripts/test-library-archive.cjs && node scripts/test-flight-plan.cjs && node scripts/test-basemap-state.cjs && node scripts/test-terrain.cjs && node scripts/test-offline-map.cjs && node scripts/test-kmz-limits.cjs",
     "start": "python server.py"
   },
   "devDependencies": {

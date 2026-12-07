@@ -1,0 +1,3 @@
+// Bound the expanded XML budget as well as the uploaded archive size.
+export const MAX_KMZ_XML_BYTES=100*1024*1024;
+export function validateKMZDocuments(entries){if(!entries.length)throw Error('KMZ has no KML documents');if(entries.length>100)throw Error('Too many KML documents in KMZ');let expanded=0;for(const entry of entries){const size=entry._data?.uncompressedSize;if(!Number.isSafeInteger(size)||size<0)throw Error('Invalid KML size in KMZ');expanded+=size;if(size>MAX_KMZ_XML_BYTES||expanded>MAX_KMZ_XML_BYTES)throw Error('Expanded KML in KMZ exceeds 100 MB; split the archive');}return entries;}
