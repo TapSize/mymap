@@ -1,6 +1,7 @@
 from pathlib import Path
 import re,json,hashlib
 r=Path(__file__).resolve().parents[1]
+release=json.loads((r/'version.json').read_text(encoding='utf-8'))['version']
 for name in ['weight-balance.html','circuit-flying.html']:
     p=r/'modules'/name
     doc=p.read_text(encoding='utf-8')
@@ -10,7 +11,7 @@ for name in ['weight-balance.html','circuit-flying.html']:
 design_version=hashlib.sha256((r/'suite-design.css').read_bytes()+(r/'suite-design.js').read_bytes()).hexdigest()[:12]
 def design_assets(doc,prefix):
     doc=re.sub(r'<link id="suite-design-css"[^>]*>|<script id="suite-design-js"[^>]*></script>','',doc)
-    return doc.replace('</head>','<link id="suite-design-css" rel="stylesheet" href="'+prefix+'suite-design.css?v='+design_version+'"><script id="suite-design-js" defer src="'+prefix+'suite-design.js?v='+design_version+'"></script></head>',1)
+    return doc.replace('</head>','<link id="suite-design-css" rel="stylesheet" href="'+prefix+'suite-design.css?v='+design_version+'&release='+release+'"><script id="suite-design-js" defer src="'+prefix+'suite-design.js?v='+design_version+'&release='+release+'"></script></head>',1)
 for module in ['weight-balance.html','circuit-flying.html','map-manager.html','pdf-library.html']:
     p=r/'modules'/module
     p.write_text(design_assets(p.read_text(encoding='utf-8'),'../'),encoding='utf-8')
@@ -73,6 +74,6 @@ s=re.sub(r'<header id="suiteHeader">.*?</header>',lambda _:new_header,s,count=1,
 s=design_assets(s,'./')
 version=hashlib.sha256((r/'account.js').read_bytes()+(r/'account.css').read_bytes()+(r/'modules/map-manager.html').read_bytes()+(r/'modules/pdf-library.html').read_bytes()+(r/'suite-design.css').read_bytes()+(r/'suite-design.js').read_bytes()).hexdigest()[:12]
 for asset in ['account.js','account.css','account-storage.js','supabase-config.js','modules/map-manager.html','modules/pdf-library.html']:
-    s=s.replace('./'+asset, './'+asset+'?v='+version)
+    s=s.replace('./'+asset, './'+asset+'?v='+version+'&release='+release)
 (r/'index.html').write_text(s,encoding='utf-8')
 print('Integrated four-section shell')
