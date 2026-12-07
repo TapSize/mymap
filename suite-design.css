@@ -116,3 +116,9 @@ body .layer-head.has-offline-map{grid-template-columns:40px minmax(0,1fr) 32px 4
 body .layer-head>.layer-name{grid-column:2!important;min-width:0!important;margin-left:0!important;padding-left:0!important;position:static!important;overflow-wrap:anywhere;white-space:normal}
 body .layer-head>input[type=checkbox]{grid-column:1!important;justify-self:start;margin:0!important}
 @media(max-width:480px){body .layer-head.has-offline-map{grid-template-columns:40px minmax(0,1fr) 32px!important}body .layer-head.has-offline-map>.offline-map-download{grid-column:3!important;grid-row:2!important;justify-self:end}}
+
+/* Every slider accepts a precise number without replacing its original events. */
+.numeric-range{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;flex:1;width:100%}
+.numeric-range>input[type=range]{flex:1!important;min-width:30px!important;width:0!important;margin:0!important}
+body .numeric-range>input.range-number{box-sizing:border-box;width:68px!important;min-width:58px!important;max-width:78px!important;flex:0 0 68px!important;height:34px!important;padding:5px 7px!important;margin:0!important;border:1px solid var(--line,#45605f)!important;border-radius:8px!important;background:var(--surface,#17272b)!important;color:var(--ink,#dce9e4)!important;font:600 12px/1.2 system-ui!important;text-align:center}
+body .numeric-range>input.range-number:focus{outline:2px solid var(--accent,#b8d78a);outline-offset:2px}
