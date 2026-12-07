@@ -1,9 +1,9 @@
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),vm=require('vm');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const shell=read('index.html');
-for(const name of ['WEIGHT &amp; BALANCE','CIRCUIT FLYING','MAP MANAGER'])assert(shell.includes(name),name);
-for(const page of ['weight-balance','circuit-flying','map-manager'])assert(fs.existsSync(path.join(root,'modules',page+'.html')));
-for(const id of ['navMap','mapModule','suiteLanguage','suiteTheme'])assert(shell.includes('id="'+id+'"'));
+for(const name of ['WEIGHT &amp; BALANCE','CIRCUIT FLYING','MAP MANAGER','LIBRARY'])assert(shell.includes(name),name);
+for(const page of ['weight-balance','circuit-flying','map-manager','pdf-library'])assert(fs.existsSync(path.join(root,'modules',page+'.html')));
+for(const id of ['navLibrary','libraryModule','navMap','mapModule','suiteLanguage','suiteTheme'])assert(shell.includes('id="'+id+'"'));
 assert(shell.includes("next==='map'"));assert(shell.includes("event.origin")||read('source/map/app.js').includes('event.origin!==location.origin'));
 assert(shell.includes("postMessage(msg,location.origin)"));
 for(const name of ['index.html',...fs.readdirSync(path.join(root,'modules')).filter(n=>n.endsWith('.html')).map(n=>'modules/'+n)]){
@@ -16,11 +16,13 @@ const icons=JSON.parse(read('StandartIcons/manifest.json'));assert(icons.length>
 assert(read('source/map/source-fetch.js').includes("new URL('../StandartIcons/manifest.json',location.href)"));
 assert(!shell.includes('srcdoc=balanceDocument'));assert(!shell.includes('srcdoc=circuitDocument'));
 assert(read('.github/workflows/pages.yml').includes('actions/deploy-pages@v4'));
-console.log('PASS: three sections, local relative assets, all HTML scripts compile, shared controls, static icon manifest, GitHub Pages workflow');
+console.log('PASS: four sections, local relative assets, all HTML scripts compile, shared controls, static icon manifest, GitHub Pages workflow');
 
 assert(/account\.js\?v=[a-f0-9]{12}/.test(shell));assert(/map-manager\.html\?v=[a-f0-9]{12}/.test(shell));
 
-for(const page of ['index.html','modules/weight-balance.html','modules/circuit-flying.html','modules/map-manager.html']){
+for(const page of ['index.html','modules/weight-balance.html','modules/circuit-flying.html','modules/map-manager.html','modules/pdf-library.html']){
  const html=read(page);assert.equal((html.match(/id="suite-design-css"/g)||[]).length,1,page);assert.equal((html.match(/id="suite-design-js"/g)||[]).length,1,page);
 }
-new vm.Script(read('suite-design.js'));console.log('PASS: shared themes and icon controls installed once in all four documents');
+new vm.Script(read('suite-design.js'));console.log('PASS: shared themes and icon controls installed once in all five documents');
+
+assert(read('source/library/app.js').includes('Пошук у всій бібліотеці'));assert(read('source/library/app.js').includes('Файли:'));assert(read('source/accounts.css').includes('#authView[hidden]{display:none!important}'));assert(shell.includes("location.hash==='#library'"));assert(shell.includes("['navLibrary','library']"));assert(/pdf-library\.html\?v=[a-f0-9]{12}/.test(shell));console.log('PASS: Library navigation, release cache hash, UTF-8 text and mobile auth visibility');

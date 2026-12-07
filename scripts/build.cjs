@@ -4,6 +4,9 @@ let modules;try{modules=path.dirname(require.resolve('esbuild/package.json',{pat
 const esbuild=require(path.join(modules,'esbuild'));
 (async()=>{
  const options={bundle:true,nodePaths:[modules],write:false,target:['es2020'],legalComments:'inline',minify:true,format:'iife',platform:'browser'};
+ const library=await esbuild.build({...options,entryPoints:[path.join(r,'source/library/app.js')]});
+ const libraryHtml=fs.readFileSync(path.join(r,'source/library/template.html'),'utf8').replace('__LIBRARY_CSS__',()=>fs.readFileSync(path.join(r,'source/library/style.css'),'utf8')).replace('__LIBRARY_APP__',()=>library.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
+ fs.writeFileSync(path.join(r,'modules/pdf-library.html'),libraryHtml);
  const worker=await esbuild.build({...options,entryPoints:[path.join(src,'db-worker.js')]}),app=await esbuild.build({...options,entryPoints:[path.join(src,'app.js')]});
  const account=await esbuild.build({...options,entryPoints:[path.join(r,'source/accounts.js')]});fs.writeFileSync(path.join(r,'account.js'),account.outputFiles[0].text);fs.copyFileSync(path.join(r,'source/accounts.css'),path.join(r,'account.css'));
  const workerCode=fs.readFileSync(path.join(modules,'sql.js/dist/sql-wasm-inline.js'),'utf8')+'\n'+worker.outputFiles[0].text;

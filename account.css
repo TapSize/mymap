@@ -93,3 +93,6 @@ body .auth-card .auth-field{font-size:12px!important;line-height:1.5;font-weight
 
 /* Release number beside the account name, shared by all sections. */
 #suiteHeader .profile-meta{display:flex;align-items:center;gap:7px;min-width:0;line-height:1.4}#suiteHeader .profile-meta>small{margin:0!important;font-size:9px!important;line-height:1.4}#suiteHeader .profile-meta .app-version{font:9px/1.4 Consolas,monospace!important;color:var(--muted)!important;letter-spacing:.1px;white-space:nowrap;opacity:.85}.profile-menu-body .menu-version{font:10px Consolas,monospace;color:var(--muted);padding-bottom:4px}
+
+/* Hidden authentication remains hidden at every responsive breakpoint. */
+#authView[hidden]{display:none!important}

@@ -77,3 +77,9 @@ body[data-theme=light] .role-badge.admin{color:#b32740!important;background:#fce
 .map-shell .floating-tools #makePNG span{display:none!important}.map-shell .floating-tools #makePNG{color:var(--ink)!important;background:var(--surface)!important;box-shadow:var(--shadow)!important}.map-shell .floating-tools #makePNG:hover{color:var(--accent)!important;border-color:var(--accent)!important;background:var(--soft)!important}
 .map-shell:fullscreen .floating-tools,.map-shell.map-fullscreen .floating-tools{top:max(12px,env(safe-area-inset-top))!important;right:max(12px,env(safe-area-inset-right))!important}.map-shell:fullscreen,.map-shell.map-fullscreen{box-sizing:border-box}
 @media(max-height:430px){.map-shell .floating-tools{grid-template-columns:38px!important;grid-auto-rows:38px!important;width:38px!important;gap:5px!important}.map-shell .floating-tools>button,.map-shell .floating-tools>#makePNG{width:38px!important;min-width:38px!important;max-width:38px!important;height:38px!important;min-height:38px!important;max-height:38px!important;padding:8px!important}}
+
+/* PDF Library is a full-height fourth workspace. */
+body.library-active{overflow:hidden}body.library-active .content{max-width:none}body.library-active .suite-foot{display:none}iframe.library-module{height:calc(100dvh - var(--header));min-height:200px;background:var(--bg)}
+.command-deck .nav{grid-template-columns:repeat(4,minmax(0,1fr))}.command-deck .nav button{min-width:95px}
+@media(min-width:1100px) and (max-width:1500px){.command-main{grid-template-columns:auto 1fr auto!important;gap:14px!important}.command-deck .nav button{min-width:82px;font-size:9px!important}.squadron-wordmark{max-width:210px}.squadron-wordmark b{font-size:13px!important}.squadron-wordmark>span{letter-spacing:3px!important}}
+@media(max-width:700px){.command-deck .nav button{min-width:0;font-size:8px!important}}

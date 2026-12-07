@@ -90,3 +90,9 @@ body .auth-card .auth-input-wrap:focus-within{border-color:var(--accent)!importa
 body .auth-card .auth-input-wrap>.ui-icon{width:18px;height:18px;margin:0;color:var(--muted)}body .auth-card .auth-input-wrap .auth-password-reveal{margin:0!important;min-width:28px!important;width:28px!important;height:32px!important;min-height:32px!important;padding:5px!important;background:transparent!important;border:0!important;box-shadow:none!important}
 body .auth-card .auth-field{font-size:12px!important;line-height:1.5;font-weight:600;margin-top:14px!important;margin-bottom:3px!important}body .auth-card form{gap:7px}.auth-input-wrap input:-webkit-autofill{-webkit-text-fill-color:var(--ink)!important;transition:background-color 9999s ease-out}
 @media(prefers-reduced-motion:reduce){.auth-main-rotor{display:none}}
+
+/* Release number beside the account name, shared by all sections. */
+#suiteHeader .profile-meta{display:flex;align-items:center;gap:7px;min-width:0;line-height:1.4}#suiteHeader .profile-meta>small{margin:0!important;font-size:9px!important;line-height:1.4}#suiteHeader .profile-meta .app-version{font:9px/1.4 Consolas,monospace!important;color:var(--muted)!important;letter-spacing:.1px;white-space:nowrap;opacity:.85}.profile-menu-body .menu-version{font:10px Consolas,monospace;color:var(--muted);padding-bottom:4px}
+
+/* Hidden authentication remains hidden at every responsive breakpoint. */
+#authView[hidden]{display:none!important}
