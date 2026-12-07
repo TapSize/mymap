@@ -9,7 +9,9 @@ function decorate(b){if(b.closest('.leaflet-pane,.icon-gallery-grid')||b.matches
  const clean=text.replace(/^[↑↓＋+↺↻⊙⌖▧☀☾◐✕×▶⏸]\s*/u,'')||label,span=document.createElement('span');span.className='action-label';span.textContent=clean;b.replaceChildren(svg,span);b.classList.add('system-action');b.classList.toggle('icon-only',compact.test(text)||b.id==='suiteTheme'||!!b.closest('.header-actions,.viewer-tools,.stage-actions,.aircraft-actions,.actions,.controls'));b.setAttribute('aria-label',label);b.title=label;b.dataset.iconLabel=clean;b.dataset.systemKind=name;
 }
 let pending=new Set(),scheduled=false;function enqueue(b){if(b?.tagName==='BUTTON')pending.add(b);if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;const batch=[...pending];pending.clear();for(const b of batch)if(b.isConnected)decorate(b);});}}
-function scan(root){if(root.nodeType===1){enqueue(root);root.querySelectorAll?.('button').forEach(enqueue);}}
+function decorateSwitch(input){if(input.type!=='checkbox'||input.classList.contains('suite-switch'))return;input.classList.add('suite-switch');if(input.id!=='select-all'&&!input.hasAttribute('role'))input.setAttribute('role','switch');}
+function scan(root){if(root.nodeType===1){enqueue(root);if(root.matches?.('input[type=checkbox]'))decorateSwitch(root);root.querySelectorAll?.('button').forEach(enqueue);root.querySelectorAll?.('input[type=checkbox]').forEach(decorateSwitch);}}
+
 function start(){scan(document.body);new MutationObserver(changes=>{for(const c of changes){if(c.type==='characterData')enqueue(c.target.parentElement?.closest('button'));else{enqueue(c.target.closest?.('button'));c.addedNodes.forEach(scan);}}}).observe(document.body,{subtree:true,childList:true,characterData:true});new MutationObserver(()=>enqueue(document.querySelector('#suiteTheme'))).observe(document.body,{attributes:true,attributeFilter:['data-theme']});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
