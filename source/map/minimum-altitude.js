@@ -1,7 +1,7 @@
 // Appendix 4, chapter 3: MOCA below transition altitude, referenced to regional QNH.
 export const EARTH=6371008.8,rad=Math.PI/180;
 const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:null;
-export function normalizeAltitude(v={}){v=v&&typeof v==='object'?v:{};return {enabled:v.enabled!==false,moc:finite(v.moc,1,3000),temperature:finite(v.temperature,-80,60),qnh:finite(v.qnh,850,1100),terrain:finite(v.terrain,-500,9000),obstacle:finite(v.obstacle,-500,12000),confirmed:v.confirmed===true,gap:finite(v.gap,25,300)??85};}
+export function normalizeAltitude(v={}){v=v&&typeof v==='object'?v:{};return {unit:v.unit==='ft'?'ft':'m',enabled:v.enabled!==false,moc:finite(v.moc,1,3000),temperature:finite(v.temperature,-80,60),qnh:finite(v.qnh,850,1100),terrain:finite(v.terrain,-500,9000),obstacle:finite(v.obstacle,-500,12000),confirmed:v.confirmed===true,gap:finite(v.gap,25,300)??85};}
 export function minimumAltitude(settings,terrain,obstacles={}){const a=normalizeAltitude(settings),ground=a.terrain??terrain?.height,top=a.obstacle??obstacles.height,missing=[];if(!Number.isFinite(ground))missing.push('Рельєф');if(a.moc===null)missing.push('MOC');if(a.temperature===null)missing.push('Температура');if(a.qnh===null)missing.push('QNH району');if(!a.confirmed)missing.push('Перевірка перешкод');if(!Number.isFinite(top))missing.push('Висота перешкод / 0 за підтвердженої відсутності');if(a.obstacle===null&&(obstacles.unknown||0)>0)missing.push('Перешкоди без абсолютної висоти');if(missing.length)return {missing,height:null};const controlling=Math.max(ground,top),base=a.moc+controlling,correction=(a.temperature-15)/300*base,raw=base-correction,height=Math.ceil((raw-1e-9)/10)*10;return {missing:[],ground,top,controlling,moc:a.moc,temperature:a.temperature,qnh:a.qnh,base,correction,raw,height,feet:height/.3048,terrainManual:a.terrain!==null,obstacleManual:a.obstacle!==null};}
 export function distance(a,b){const p=a.lat*rad,q=b.lat*rad,d=(b.lng-a.lng)*rad,x=Math.sin((q-p)/2)**2+Math.cos(p)*Math.cos(q)*Math.sin(d/2)**2;return 2*Math.atan2(Math.sqrt(Math.min(1,x)),Math.sqrt(Math.max(0,1-x)))*EARTH;}
 function bearing(a,b){const p=a.lat*rad,q=b.lat*rad,d=(b.lng-a.lng)*rad;return Math.atan2(Math.sin(d)*Math.cos(q),Math.cos(p)*Math.sin(q)-Math.sin(p)*Math.cos(q)*Math.cos(d));}
@@ -14,3 +14,7 @@ export function obstaclesInCorridor(candidates,a,b){let height=null,unknown=0,co
 export function geometryKey(leg){return JSON.stringify([leg.from.lat,leg.from.lng,leg.to.lat,leg.to.lng]);}
 
 export function updateAltitudeGeometry(route,previous){const next=new Map(route.points.map((p,i)=>[p.id,JSON.stringify([p.lat,p.lng,route.points[i+1]?.lat??null,route.points[i+1]?.lng??null])]));if(previous){let changed=previous.size!==next.size;for(const p of route.points)if(previous.get(p.id)!==next.get(p.id)){changed=true;if(p.altitude)p.altitude={...p.altitude,terrain:null,obstacle:null,confirmed:false};}if(changed&&route.altitude)route.altitude.confirmed=false;}return next;}
+
+export const altitudeValue=(metres,unit)=>Number.isFinite(metres)?unit==='ft'?metres/.3048:metres:null;
+export const altitudeMetres=(value,unit)=>Number.isFinite(value)?unit==='ft'?value*.3048:value:null;
+export const minimumDisplay=(metres,unit)=>Number.isFinite(metres)?unit==='ft'?Math.ceil(metres/.3048-1e-9):metres:null;
