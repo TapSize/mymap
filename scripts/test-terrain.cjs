@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'),esbuild=require('esbuild');
+(async()=>{const b=await esbuild.build({entryPoints:['source/map/terrain-math.js'],bundle:true,write:false,format:'cjs',platform:'node'}),m={exports:{}};new Function('module','exports',b.outputFiles[0].text)(m,m.exports);const {decodeTerrarium,normalizeTerrain,sourceTile,elevationColor,sampleHeight,TERRAIN_STOPS}=m.exports;
+ assert.equal(decodeTerrarium(128,0,0),0);assert.equal(decodeTerrarium(128,250,0),250);assert.equal(decodeTerrarium(127,156,0),-100);assert.equal(decodeTerrarium(136,13,128),2061.5);
+ assert.deepEqual(normalizeTerrain(),{labels:false,gradient:false,opacity:.35});assert.deepEqual(normalizeTerrain(null),normalizeTerrain());assert.equal(normalizeTerrain({opacity:2}).opacity,.85);assert.equal(normalizeTerrain({opacity:-2}).opacity,.05);assert.equal(normalizeTerrain({opacity:NaN}).opacity,.35);
+ const saved=normalizeTerrain(JSON.parse(JSON.stringify({labels:true,gradient:false,opacity:.6})));assert.deepEqual(saved,{labels:true,gradient:false,opacity:.6});
+ assert.deepEqual(sourceTile({z:8,x:145,y:86}),{z:8,x:145,y:86,offsetX:0,offsetY:0,size:256});assert.deepEqual(sourceTile({z:14,x:10001,y:5001}),{z:13,x:5000,y:2500,offsetX:128,offsetY:128,size:128});assert.equal(sourceTile({z:8,x:-1,y:50}).x,255);assert.equal(sourceTile({z:24,x:123456,y:987654}).size,.125);
+ for(const [height,color]of TERRAIN_STOPS)assert.deepEqual(elevationColor(height),color);assert.deepEqual(elevationColor(-900),TERRAIN_STOPS[0][1]);assert.deepEqual(elevationColor(9000),TERRAIN_STOPS.at(-1)[1]);for(const color of elevationColor(375))assert(Number.isInteger(color)&&color>=0&&color<=255);
+ const heights=new Float32Array(65536);for(let y=0;y<256;y++)for(let x=0;x<256;x++)heights[y*256+x]=x+y*10;assert.equal(sampleHeight(heights,1.5,2.5),26.5);assert.equal(sampleHeight(heights,-3,-4),0);assert.equal(sampleHeight(heights,999,999),2805);
+ console.log('PASS: Terrarium metre decoding, negative/decimal heights, terrain colour ramp, bilinear samples, high-zoom parent tiles, world wrapping and saved independent switches');
+})().catch(e=>{console.error(e);process.exitCode=1;});
