@@ -89,3 +89,23 @@ body input[type=checkbox].suite-switch{appearance:none!important;-webkit-appeara
 @media(prefers-reduced-motion:reduce){body input[type=checkbox].suite-switch,body input[type=checkbox].suite-switch:before{transition:none}}
 
 body input[type=checkbox].suite-switch:before{background:#f1f5ed}
+
+/* Reserve real layout space for the wider switches; do not paint over legacy 18px cells. */
+body input[type=checkbox].suite-switch{margin:0!important;align-self:center;float:none!important;inset:auto!important}
+body label:has(>input[type=checkbox].suite-switch){display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start;gap:12px!important;min-width:0!important;max-width:100%;box-sizing:border-box;line-height:1.55;white-space:normal!important}
+body label:has(>input[type=checkbox].suite-switch)>span{min-width:0!important;flex:1 1 0%;overflow-wrap:anywhere;white-space:normal!important}
+body label:has(>input[type=checkbox].suite-switch)>input.suite-switch{flex:0 0 40px!important}
+body .layer-head:has(>input.suite-switch){grid-template-columns:40px minmax(0,1fr) 30px!important;column-gap:10px!important;min-width:0}
+body .layer-head.has-offline-map:has(>input.suite-switch){grid-template-columns:40px minmax(0,1fr) 30px 40px!important}
+body .layer-head:has(>input.suite-switch)>:not(input[type=checkbox]){min-width:0}
+body .library-section>summary:has(>input.suite-switch){gap:10px!important;min-width:0}
+body .library-section>summary:has(>input.suite-switch)>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+body .equipment-row:has(>input.suite-switch){gap:10px;padding-right:12px;min-width:0}
+body .equipment-row:has(>input.suite-switch)>button{min-width:0;flex:1 1 0%}
+body .equipment-copy{min-width:0;overflow-wrap:anywhere}
+body .selection-bar>label:has(>.suite-switch){flex:0 0 auto}
+body .people>label:has(>.suite-switch){width:100%;min-height:44px}
+body .minimum-switch:has(>.suite-switch){align-items:flex-start!important}
+body .minimum-switch:has(>.suite-switch)>.suite-switch{margin-top:2px!important;align-self:flex-start}
+body .appearance-grid>label:has(>.suite-switch){grid-template-columns:none!important}
+@media(max-width:480px){body .layer-head.has-offline-map:has(>input.suite-switch){grid-template-columns:40px minmax(0,1fr) 30px!important}body .layer-head.has-offline-map:has(>input.suite-switch)>.offline-map-download{grid-column:3;grid-row:2;justify-self:end}body .layer-head.has-offline-map:has(>input.suite-switch)>.layer-name{grid-column:2;grid-row:1}}
