@@ -9,7 +9,7 @@ export function endpointCourseAnchors(path,inset=65){if(path.length<2)return [pa
 export const labelParts={distance:['Відстань','#111111',0],time:['Час ділянки','#17242c',18],forward:['Прямий МК','#d20c0c',-24],reverse:['Зворотний МК','#d20c0c',24],minimum:['Мінімальна висота Hмін','#e00000',-85],fuel:['Залишок пального','#111111',59],points:['Назви точок','#17242c',-12]};
 export function normalizeLabelParts(raw={}){raw=raw&&typeof raw==='object'?raw:{};return Object.fromEntries(Object.entries(labelParts).map(([key,[title,color,gap]])=>{const v=raw[key]||{};return [key,{visible:v.visible!==false,scale:typeof v.scale==='number'&&Number.isFinite(v.scale)?Math.max(.4,Math.min(2.5,v.scale)):1,color:/^#[0-9a-f]{6}$/i.test(v.color)?v.color:color,rotation:v.rotation==='manual'?'manual':'route',angle:Number.isFinite(v.angle)?Math.max(-180,Math.min(180,v.angle)):0,gap:typeof v.gap==='number'&&Number.isFinite(v.gap)?Math.max(-300,Math.min(300,v.gap)):gap}];}));}
 
-export const partAngle=(part,bearing)=>part.rotation==='manual'?part.angle:labelLayout(bearing).angle;
+export const partAngle=(part,bearing,offset=0)=>{if(part.rotation==='manual')return part.angle;const angle=labelLayout(bearing).angle+offset;return ((angle+90)%180+180)%180-90;};
 export const courseText=(arrow,text)=>arrow==='←'?arrow+' '+text:text+' '+arrow;
 
 // Separating-axis test for rotated label footprints, with a small screen-space gutter.
