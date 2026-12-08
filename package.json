@@ -17,7 +17,7 @@
     "tus-js-client": "^4.3.1"
   },
   "name": "border-guard-flight-system",
-  "version": "1.2.2",
+  "version": "1.2.4",
   "private": true,
   "scripts": {
     "build": "node scripts/build.cjs",
