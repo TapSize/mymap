@@ -26,3 +26,6 @@ for(const page of ['index.html','modules/weight-balance.html','modules/circuit-f
 new vm.Script(read('suite-design.js'));console.log('PASS: shared themes and icon controls installed once in all five documents');
 
 assert(read('source/library/app.js').includes('Пошук у всій бібліотеці'));assert(read('source/library/app.js').includes('Файли:'));assert(read('source/accounts.css').includes('#authView[hidden]{display:none!important}'));assert(shell.includes("location.hash==='#library'"));assert(shell.includes("['navLibrary','library']"));assert(/pdf-library\.html\?v=[a-f0-9]{12}/.test(shell));console.log('PASS: Library navigation, release cache hash, UTF-8 text and mobile auth visibility');
+
+for(const asset of ['workspace.js','workspace.css','balance-workspace.js','balance-workspace.css'])assert(fs.existsSync(path.join(root,asset)),asset);
+assert(shell.includes('BGNavigate=navigate'));assert(shell.includes("'#home'"));assert(shell.includes('workspace.js?v='));assert(read('account.js').includes('BGHome'));new vm.Script(read('workspace.js'));new vm.Script(read('balance-workspace.js'));console.log('PASS: home workspace assets, authenticated startup, canonical navigation and balance adapter compile');

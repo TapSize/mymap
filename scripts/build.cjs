@@ -4,6 +4,7 @@ let modules;try{modules=path.dirname(require.resolve('esbuild/package.json',{pat
 const esbuild=require(path.join(modules,'esbuild'));
 (async()=>{
  const options={bundle:true,nodePaths:[modules],write:false,target:['es2020'],legalComments:'inline',minify:true,format:'iife',platform:'browser'};
+ for(const name of ['workspace','balance-workspace']){const bundle=await esbuild.build({...options,entryPoints:[path.join(r,'source/'+name+'.js')]});fs.writeFileSync(path.join(r,name+'.js'),bundle.outputFiles[0].text);}
  const library=await esbuild.build({...options,entryPoints:[path.join(r,'source/library/app.js')]});
  const libraryHtml=fs.readFileSync(path.join(r,'source/library/template.html'),'utf8').replace('__LIBRARY_CSS__',()=>fs.readFileSync(path.join(r,'source/library/style.css'),'utf8')).replace('__LIBRARY_APP__',()=>library.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
  fs.writeFileSync(path.join(r,'modules/pdf-library.html'),libraryHtml);

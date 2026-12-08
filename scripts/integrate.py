@@ -71,9 +71,23 @@ nav=re.search(r'<nav class="nav".*?</nav>',header,re.S).group(0)
 identity='<div class="squadron-identity"><div class="squadron-seal">'+logo+'</div><div class="squadron-wordmark"><span>BORDER GUARD</span><div><strong>24</strong><b>SQUADRON<small data-copy="system">FLIGHT PREPARATION SYSTEM</small></b></div></div></div>'
 new_header='<header id="suiteHeader" class="command-deck"><div class="command-main">'+identity+nav+'<div class="utilities">'+utilities+'</div></div><div class="command-rule"><span></span><i></i><span></span></div></header>'
 s=re.sub(r'<header id="suiteHeader">.*?</header>',lambda _:new_header,s,count=1,flags=re.S)
+# Home workspace owns navigation and aircraft settings; legacy IDs remain internal adapters.
+s=s.replace("function navigate(next){section=next;", "function navigate(next){section=next;window.BG_CURRENT_SECTION=next;dispatchEvent(new CustomEvent('bg:navigate',{detail:next}));")
+s=s.replace("next==='library'?'#library':next==='map'?'#map-manager':next==='circuit'?'#circuit-flying':'#weight-balance'", "next==='home'?'#home':next==='profile'?'#flight-profile':next==='library'?'#library':next==='map'?'#flight-plan':next==='circuit'?'#circuit-flying':'#weight-balance'")
+s=re.sub(r"function routeHash\(\)\{.*?\}addEventListener\('hashchange',routeHash\);routeHash\(\);", "function routeHash(){navigate(location.hash==='#library'?'library':['#flight-plan','#map-manager'].includes(location.hash)?'map':location.hash==='#circuit-flying'?'circuit':location.hash==='#weight-balance'?'balance':location.hash==='#flight-profile'?'profile':'home');}window.BGNavigate=navigate;addEventListener('hashchange',routeHash);routeHash();",s)
+s=s.replace('title="MAP MANAGER"','title="FLIGHT PLAN"')
+s=s.replace('</head>','<link rel="stylesheet" href="./workspace.css"></head>',1)
+s=s.replace('<script src="./account.js">','<script src="./workspace.js"></script><script src="./account.js">')
+s=s.replace("window.BG_START_SUITE=()=>{", "window.BG_MODULE_URLS={map:'./modules/map-manager.html',balance:'./modules/weight-balance.html'};window.BG_START_SUITE=()=>{")
+# The balance adapter is separate from the frozen H125 engine and injected idempotently.
+balance=r/'modules/weight-balance.html'
+bdoc=balance.read_text(encoding='utf-8')
+bdoc=re.sub(r'<link id="balance-workspace-css"[^>]*>|<script id="balance-workspace-js"[^>]*></script>','',bdoc)
+bdoc=bdoc.replace('</head>','<link id="balance-workspace-css" rel="stylesheet" href="../balance-workspace.css?v='+release+'"><script id="balance-workspace-js" defer src="../balance-workspace.js?v='+release+'"></script></head>',1)
+balance.write_text(bdoc,encoding='utf-8')
 s=design_assets(s,'./')
 version=hashlib.sha256((r/'account.js').read_bytes()+(r/'account.css').read_bytes()+(r/'modules/map-manager.html').read_bytes()+(r/'modules/pdf-library.html').read_bytes()+(r/'suite-design.css').read_bytes()+(r/'suite-design.js').read_bytes()).hexdigest()[:12]
-for asset in ['account.js','account.css','account-storage.js','supabase-config.js','modules/map-manager.html','modules/pdf-library.html']:
+for asset in ['workspace.js','workspace.css','account.js','account.css','modules/weight-balance.html','modules/circuit-flying.html','account-storage.js','supabase-config.js','modules/map-manager.html','modules/pdf-library.html']:
     s=s.replace('./'+asset, './'+asset+'?v='+version+'&release='+release)
 (r/'index.html').write_text(s,encoding='utf-8')
 print('Integrated four-section shell')

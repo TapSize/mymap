@@ -10,7 +10,7 @@ import {uiIcon,iconButton,uploadCard} from './ui-design.js';
 import {normalizePlanner} from './route-math.js';
 
 const words={
- shared:['Настройки карты','Налаштування мапи','Map settings','Réglages de la carte'],personal:['Мои маршруты','Мої маршрути','My routes','Mes routes'],
+ shared:['Общая библиотека','Спільна бібліотека','Shared library','Bibliothèque commune'],personal:['Мои маршруты','Мої маршрути','My routes','Mes routes'],
  sharedHelp:['Материалы эскадрильи · видимость только для вас','Матеріали ескадрильї · видимість лише для вас','Squadron resources · your visibility settings','Ressources de l’escadrille · votre affichage'],personalHelp:['Личные планы полётов · сохранение в аккаунте','Особисті плани польотів · збереження в акаунті','Personal flight plans · saved to your account','Plans de vol personnels · enregistrés sur votre compte'],
  globalEdit:['Общие изменения видны всем пользователям','Спільні зміни бачать усі користувачі','Shared edits apply to all users','Modifications communes pour tous'],edit:['Редактировать','Редагувати','Edit library','Modifier'],editing:['Редактирование','Редагування','Editing','Modification'],open:['Открыть для редактирования','Відкрити для редагування','Open editor','Ouvrir l’éditeur'],
  upload:['Загрузить библиотеку','Завантажити бібліотеку','Import library','Importer la bibliothèque'],export:['Экспортировать библиотеку','Експортувати бібліотеку','Export library','Exporter la bibliothèque'],clear:['Очистить библиотеку','Очистити бібліотеку','Clear library','Vider la bibliothèque'],save:['Сохранить','Зберегти','Save','Enregistrer'],
